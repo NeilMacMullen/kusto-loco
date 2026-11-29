@@ -65,6 +65,10 @@
 			<Word>linechart</Word>
 			<Word>piechart</Word>
 			<Word>scatterchart</Word>
+			<Word>map</Word>
+			<Word>kind</Word>
+			<Word>bag</Word>
+			<Word>array</Word>
 			<Word>stackedareachart</Word>
 			<Word>table</Word>
 			<Word>timechart</Word>
