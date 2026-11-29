@@ -9,10 +9,13 @@ namespace KustoLoco.Core.InternalRepresentation.Nodes.Expressions.QueryOperators
 
 internal class IRMvExpandOperatorNode : IRQueryOperatorNode
 {
+    public readonly string Kind;
+
     public IRMvExpandOperatorNode(List<IRMvExpandColumnNode> columns, ColumnSymbol? withItemIndexColumn,
-        TypeSymbol resultType)
+        TypeSymbol resultType,string kind)
         : base(resultType)
     {
+        Kind = kind;
         Columns = columns ?? throw new ArgumentNullException(nameof(columns));
         WithItemIndexColumn = withItemIndexColumn;
     }

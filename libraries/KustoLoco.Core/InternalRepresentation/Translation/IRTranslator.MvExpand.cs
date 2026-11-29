@@ -3,10 +3,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Kusto.Language.Symbols;
 using Kusto.Language.Syntax;
 using KustoLoco.Core.InternalRepresentation.Nodes.Expressions;
 using KustoLoco.Core.InternalRepresentation.Nodes.Expressions.QueryOperators;
+using NotNullStrings;
 
 namespace KustoLoco.Core.InternalRepresentation;
 
@@ -17,12 +19,12 @@ internal partial class IRTranslator
         var columns = new List<IRMvExpandColumnNode>();
         var resultType = (TableSymbol)node.ResultType;
         var withItemIndexColumn = GetWithItemIndexColumn(node.Parameters, resultType);
-        
+
         // Process each mv-expand expression
         for (var i = 0; i < node.Expressions.Count; i++)
         {
             var expression = node.Expressions[i].Element;
-            
+
             if (expression is MvExpandExpression mvExpandExpr)
             {
                 // Get the actual expression being expanded (unwrap SimpleNamedExpression if present)
@@ -31,18 +33,18 @@ internal partial class IRTranslator
                 {
                     actualExpression = namedExpr.Expression;
                 }
-                
+
                 // Get the column being expanded
                 var irExpression = (IRExpressionNode)actualExpression.Accept(this);
-                
+
                 // Find the corresponding column in the result type
                 // The expanded column will be in the result type
                 ColumnSymbol? expandedColumn = null;
-                
+
                 // Build the expected column name based on the expression type
                 // For aliased expressions (alias = column), use the alias name
                 var expectedColName = GetExpandedColumnName(mvExpandExpr.Expression);
-                
+
                 // Look for the column in the result type that corresponds to this expansion
                 foreach (var colSymbol in resultType.Columns)
                     if (colSymbol.Name == expectedColName)
@@ -50,7 +52,7 @@ internal partial class IRTranslator
                         expandedColumn = colSymbol;
                         break;
                     }
-                
+
                 if (expandedColumn != null)
                 {
                     var outputType = GetMvExpandOutputType(mvExpandExpr);
@@ -59,8 +61,15 @@ internal partial class IRTranslator
                 }
             }
         }
-        
-        return new IRMvExpandOperatorNode(columns, withItemIndexColumn, node.ResultType);
+
+        //see if the user has set a "kind" parameter
+        var kind = node.Parameters
+            .Where(p => p.Name.SimpleName.Equals("kind", StringComparison.InvariantCultureIgnoreCase))
+            .Select(p => p.Expression.ConstantValue as string)
+            .FirstOrDefault()
+            .NullToEmpty()
+            .OrWhenBlank("bag");
+        return new IRMvExpandOperatorNode(columns, withItemIndexColumn, node.ResultType, kind);
     }
 
     private static TypeSymbol GetMvExpandOutputType(MvExpandExpression mvExpandExpression)
@@ -101,10 +110,10 @@ internal partial class IRTranslator
     }
 
     /// <summary>
-    /// Gets the expected column name for an mv-expand expression.
-    /// For aliased expressions (alias = column), returns the alias name.
-    /// For simple columns, this is the column name.
-    /// For path expressions (e.g., properties.ipConfigurations), this is the path with dots replaced by underscores.
+    ///     Gets the expected column name for an mv-expand expression.
+    ///     For aliased expressions (alias = column), returns the alias name.
+    ///     For simple columns, this is the column name.
+    ///     For path expressions (e.g., properties.ipConfigurations), this is the path with dots replaced by underscores.
     /// </summary>
     private static string GetExpandedColumnName(Expression expression)
     {
@@ -113,25 +122,26 @@ internal partial class IRTranslator
         {
             return namedExpr.Name.SimpleName;
         }
-        
+
         if (expression is NameReference nameRef)
         {
             return nameRef.SimpleName;
         }
-        else if (expression is PathExpression pathExpr)
+
+        if (expression is PathExpression pathExpr)
         {
             // Build the full path name by collecting all parts
             var parts = new List<string>();
             CollectPathParts(pathExpr, parts);
             return string.Join("_", parts);
         }
-        
+
         // Fallback to the expression text
         return expression.ToString();
     }
 
     /// <summary>
-    /// Recursively collects the parts of a path expression.
+    ///     Recursively collects the parts of a path expression.
     /// </summary>
     private static void CollectPathParts(Expression expression, List<string> parts)
     {

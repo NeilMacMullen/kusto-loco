@@ -112,7 +112,7 @@ internal partial class TreeEvaluator
         for (var c = 0; c < node.Columns.Count; c++)
         {
             var expandCol = node.Columns[c];
-            var arr = JsonArrayHelper.ToObjectArrayOfType(expandedValues[c], expandCol.ColumnSymbol.Type);
+            var arr = JsonArrayHelper.ToObjectArrayOfType(expandedValues[c], expandCol.ColumnSymbol.Type,false);
             elementArrays[expandCol.ColumnSymbol.Name] = arr;
             if (arr.Length > maxLen) maxLen = arr.Length;
         }

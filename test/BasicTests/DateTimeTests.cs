@@ -54,7 +54,7 @@ public class DateTimeTests : TestMethods
     [TestMethod]
     public async Task DateTimeToLocal()
     {
-        var query = "print datetime_utc_to_local(datetime(2015-12-31 23:59:59.9), 'US/Eastern')";
+        var query = "print datetime_utc_to_local(datetime(2015-12-31 23:59:59.9), 'America/New_York')";
         var result = await LastLineOfResult(query);
         result.Should().Be("2015-12-31 18:59:59.9000");
     }
@@ -207,14 +207,14 @@ public class DateTimeTests : TestMethods
         //ensure we didn't get any fractional values
         var query = """
                     datatable(local_dt: datetime, tz: string)
-                    [ datetime(2020-02-02 20:02:20), 'US/Pacific', 
+                    [ datetime(2020-02-02 20:02:20), 'America/Los_Angeles', 
                       datetime(2020-02-02 20:02:20), 'America/Chicago', 
                       datetime(2020-02-02 20:02:20), 'Europe/Paris']
                     | extend utc_dt = datetime_local_to_utc(local_dt, tz)
                     """;
         var result = await ResultAsString(query, Environment.NewLine);
         result.Should().Be("""
-                           2020-02-02 20:02:20Z,US/Pacific,2020-02-03 04:02:20Z
+                           2020-02-02 20:02:20Z,America/Los_Angeles,2020-02-03 04:02:20Z
                            2020-02-02 20:02:20Z,America/Chicago,2020-02-03 02:02:20Z
                            2020-02-02 20:02:20Z,Europe/Paris,2020-02-02 19:02:20Z
                            """
@@ -227,7 +227,7 @@ public class DateTimeTests : TestMethods
         //ensure we didn't get any fractional values
         var query = """
                     print dt=datetime(2025-07-01 12:00:00)
-                    | extend pacific_dt = datetime_utc_to_local(dt, 'US/Pacific'), canberra_dt = datetime_utc_to_local(dt, 'Australia/Canberra')
+                    | extend pacific_dt = datetime_utc_to_local(dt, 'America/Los_Angeles'), canberra_dt = datetime_utc_to_local(dt, 'Australia/Canberra')
                     | extend diff = pacific_dt - canberra_dt
                     | project diff
                     """;

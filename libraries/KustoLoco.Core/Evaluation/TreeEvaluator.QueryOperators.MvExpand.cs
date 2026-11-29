@@ -18,7 +18,7 @@ internal partial class TreeEvaluator
     public override EvaluationResult VisitMvExpandOperator(IRMvExpandOperatorNode node, EvaluationContext context)
     {
         var result = new MvExpandResultTable(this, context.Left.Value, context, node.Columns,
-            node.WithItemIndexColumn, (TableSymbol)node.ResultType);
+            node.WithItemIndexColumn, (TableSymbol)node.ResultType,node.Kind);
         return TabularResult.CreateWithVisualisation(result, context.Left.VisualizationState);
     }
 
@@ -27,16 +27,19 @@ internal partial class TreeEvaluator
         private readonly EvaluationContext _context;
         private readonly List<IRMvExpandColumnNode> _expandColumns;
         private readonly ColumnSymbol? _withItemIndexColumn;
+        private readonly string _kind;
         private readonly TreeEvaluator _owner;
 
         public MvExpandResultTable(TreeEvaluator owner, ITableSource input, EvaluationContext context,
-            List<IRMvExpandColumnNode> expandColumns, ColumnSymbol? withItemIndexColumn, TableSymbol resultType)
+            List<IRMvExpandColumnNode> expandColumns, ColumnSymbol? withItemIndexColumn, TableSymbol resultType,
+            string kind)
             : base(input)
         {
             _owner = owner;
             _context = context;
             _expandColumns = expandColumns;
             _withItemIndexColumn = withItemIndexColumn;
+            _kind = kind;
             Type = resultType;
         }
 
@@ -46,7 +49,7 @@ internal partial class TreeEvaluator
             ITableChunk chunk)
         {
             var chunkContext = _context with { Chunk = chunk };
-
+            var isDynamicArray = _kind.Equals("array",StringComparison.InvariantCultureIgnoreCase);
             // Evaluate all columns to expand and get their source columns and types
             var expandedColumnData = new List<(IRMvExpandColumnNode Column, BaseColumn SourceColumn, TypeSymbol OutputType)>();
             foreach (var expandColumn in _expandColumns)
@@ -88,7 +91,7 @@ internal partial class TreeEvaluator
                 foreach (var (_, sourceColumn, outputType) in expandedColumnData)
                 {
                     var cellValue = sourceColumn.GetRawDataValue(rowIndex);
-                    var expandedObjects = JsonArrayHelper.ToObjectArrayOfType(cellValue, outputType);
+                    var expandedObjects = JsonArrayHelper.ToObjectArrayOfType(cellValue, outputType,isDynamicArray);
                     expandedValuesPerColumn.Add(expandedObjects);
                     if (expandedObjects.Length > maxLength)
                         maxLength = expandedObjects.Length;
