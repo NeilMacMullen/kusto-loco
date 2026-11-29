@@ -3,10 +3,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Kusto.Language.Symbols;
 using Kusto.Language.Syntax;
 using KustoLoco.Core.InternalRepresentation.Nodes.Expressions;
 using KustoLoco.Core.InternalRepresentation.Nodes.Expressions.QueryOperators;
+using NotNullStrings;
 
 namespace KustoLoco.Core.InternalRepresentation;
 
@@ -59,8 +61,13 @@ internal partial class IRTranslator
                 }
             }
         }
-        
-        return new IRMvExpandOperatorNode(columns, withItemIndexColumn, node.ResultType);
+
+        var kinds = node.Parameters.Where(p => p.Name.SimpleName == "kind").ToArray();
+        var kind= kinds.Any()
+            ? (kinds.First().Expression.ConstantValue as string)
+                : string.Empty;
+        kind = kind.NullToEmpty().OrWhenBlank("bag");
+        return new IRMvExpandOperatorNode(columns, withItemIndexColumn, node.ResultType,kind);
     }
 
     private static TypeSymbol GetMvExpandOutputType(MvExpandExpression mvExpandExpression)

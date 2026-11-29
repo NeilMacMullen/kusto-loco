@@ -18,7 +18,7 @@ internal partial class TreeEvaluator
     public override EvaluationResult VisitMvExpandOperator(IRMvExpandOperatorNode node, EvaluationContext context)
     {
         var result = new MvExpandResultTable(this, context.Left.Value, context, node.Columns,
-            node.WithItemIndexColumn, (TableSymbol)node.ResultType);
+            node.WithItemIndexColumn, (TableSymbol)node.ResultType,node.Kind);
         return TabularResult.CreateWithVisualisation(result, context.Left.VisualizationState);
     }
 
@@ -27,16 +27,19 @@ internal partial class TreeEvaluator
         private readonly EvaluationContext _context;
         private readonly List<IRMvExpandColumnNode> _expandColumns;
         private readonly ColumnSymbol? _withItemIndexColumn;
+        private readonly string _kind;
         private readonly TreeEvaluator _owner;
 
         public MvExpandResultTable(TreeEvaluator owner, ITableSource input, EvaluationContext context,
-            List<IRMvExpandColumnNode> expandColumns, ColumnSymbol? withItemIndexColumn, TableSymbol resultType)
+            List<IRMvExpandColumnNode> expandColumns, ColumnSymbol? withItemIndexColumn, TableSymbol resultType,
+            string kind)
             : base(input)
         {
             _owner = owner;
             _context = context;
             _expandColumns = expandColumns;
             _withItemIndexColumn = withItemIndexColumn;
+            _kind = kind;
             Type = resultType;
         }
 
