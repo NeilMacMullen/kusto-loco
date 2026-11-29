@@ -49,7 +49,7 @@ internal partial class TreeEvaluator
             ITableChunk chunk)
         {
             var chunkContext = _context with { Chunk = chunk };
-
+            var isDynamicArray = _kind.Equals("array",StringComparison.InvariantCultureIgnoreCase);
             // Evaluate all columns to expand and get their source columns and types
             var expandedColumnData = new List<(IRMvExpandColumnNode Column, BaseColumn SourceColumn, TypeSymbol OutputType)>();
             foreach (var expandColumn in _expandColumns)
@@ -91,7 +91,7 @@ internal partial class TreeEvaluator
                 foreach (var (_, sourceColumn, outputType) in expandedColumnData)
                 {
                     var cellValue = sourceColumn.GetRawDataValue(rowIndex);
-                    var expandedObjects = JsonArrayHelper.ToObjectArrayOfType(cellValue, outputType);
+                    var expandedObjects = JsonArrayHelper.ToObjectArrayOfType(cellValue, outputType,isDynamicArray);
                     expandedValuesPerColumn.Add(expandedObjects);
                     if (expandedObjects.Length > maxLength)
                         maxLength = expandedObjects.Length;

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using Kusto.Language.Symbols;
 
 namespace KustoLoco.Core.Evaluation.BuiltIns.Impl;
@@ -176,7 +175,7 @@ internal static class JsonArrayHelper
     ///     If the input is NOT a JsonArray, it is treated as a raw value.
     ///     This method has been designed to support the mv-expand operator and might be made more generic in the future.
     /// </remarks>
-    public static object?[] ToObjectArrayOfType(object? cellValue, TypeSymbol targetType)
+    public static object?[] ToObjectArrayOfType(object? cellValue, TypeSymbol targetType, bool preferArrayToBag)
     {
         // Handle dynamic arrays
         if (cellValue is JsonArray jsonArray)
@@ -184,12 +183,25 @@ internal static class JsonArrayHelper
 
         // Handle dictionary objects (JsonObject)
         if (cellValue is JsonObject jsonObject)
-            return jsonObject
-                .Select(kvp => (object?) new JsonObject
-                {
-                    [kvp.Key] = kvp.Value?.DeepClone()
-                        })
-                .ToArray();
+        {
+            //mv-expand allows the user to request an "array" rather than "bag"
+            return preferArrayToBag
+                ? jsonObject
+                    .Select(kvp =>
+                    {
+                        var a = new JsonArray();
+                        a.Add(kvp.Key);
+                        a.Add(kvp.Value?.DeepClone());
+                        return (object?)a;
+                    })
+                    .ToArray()
+                : jsonObject
+                    .Select(kvp => (object?)new JsonObject
+                    {
+                        [kvp.Key] = kvp.Value?.DeepClone()
+                    })
+                    .ToArray();
+        }
 
         // Non-array values (including null) are treated as single-element arrays
         //note that the semantics are a little fuzzy for non-array stuff - not sure whether non-dynamic values

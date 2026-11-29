@@ -78,7 +78,7 @@ public class MvExpandTests : TestMethods
     [TestMethod]
     public async Task MvExpand_ArrayExpansion()
     {
-        // Arrange - From Microsoft docs: Single column - bag expansion
+        // Arrange - From Microsoft docs: Single column - array expansion
         var query = """
                     datatable (a: int, b: dynamic)
                     [
@@ -86,13 +86,14 @@ public class MvExpandTests : TestMethods
                         2, dynamic({"prop1": "a2", "prop2": "b2"})
                     ]
                     | mv-expand kind=array b
+                    | extend key = b[0], val=b[1]
                     """;
 
         var expected = Squash("""
-                              1,["prop1":"a1"]
-                              1,["prop2":"b1"]
-                              2,["prop1":"a2"]
-                              2,["prop2":"b2"]
+                              1,["prop1","a1"],prop1,a1
+                              1,["prop2","b1"],prop2,b1
+                              2,["prop1","a2"],prop1,a2
+                              2,["prop2","b2"],prop2,b2
                               """);
 
         var result = await ResultAsLines(query);
