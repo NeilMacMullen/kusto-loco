@@ -60,6 +60,8 @@ Kusto-Loco even comes with a Powershell module that allows you use KQL queries i
 
 The project is still in active development and APIs may change.  However, the core engine is stable and and is actively used in a production environment.  Some KQL operators and functions are not yet implemented. 
 
+The multi-targeted libraries support .NET 9, .NET 10 and .NET 11. Building the solution requires the .NET 11 SDK; the applications and samples currently target .NET 10, and the tests run on .NET 10 and .NET 11.
+
 ## Credits and Contributors
 
 KustoLoco is a fork of the [BabyKusto](https://github.com/davidnx/baby-kusto-csharp) engine created by [DavidNx](https://github.com/davidnx),[Vicky Li](https://github.com/VickyLi2021) and [David Nissimoff](https://github.com/davidni) who appear to have developed the core engine as part of a Microsoft Hackathon.  
