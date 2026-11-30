@@ -428,7 +428,19 @@ internal partial class IRTranslator : DefaultSyntaxVisitor<IRNode>
                 throw new InvalidOperationException(
                     $"Expected literal expression in datatable values, found {TypeNameHelper.GetTypeDisplayName(irLiteralExpression)}.");
 
-            data[i] = literalExpression.Value;
+            // An untyped real literal in a decimal column is parsed as a double by VisitLiteralExpression.
+            // Parse its original text as a decimal to avoid converting a binary approximation; if parsing
+            // fails, retain the real value for the usual column conversion and error handling.
+            if (((TableSymbol)node.ResultType).Columns[i % numColumns].Type.Simplify() == ScalarTypes.Decimal &&
+                literalExpression.Value is double && node.Values[i].Element is LiteralExpression syntaxLiteral &&
+                decimal.TryParse(syntaxLiteral.LiteralValueInfo.ValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out var decimalValue))
+            {
+                data[i] = decimalValue;
+            }
+            else
+            {
+                data[i] = literalExpression.Value;
+            }
         }
 
         return new IRDataTableExpression(data, node.ResultType);
