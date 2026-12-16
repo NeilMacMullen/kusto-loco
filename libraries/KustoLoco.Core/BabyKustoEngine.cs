@@ -73,7 +73,7 @@ public class BabyKustoEngine
         var aggregates = BuiltInAggregates.Aggregates.Select(a => new AggregateInfo(a.Key.Name, true))
             .ToArray();
         var notImplemented =
-            GlobalState.Default.Aggregates.Except(BuiltInAggregates.Aggregates.Keys)
+            GlobalState.Default.Aggregates.ExceptBy<FunctionSymbol, string>(BuiltInAggregates.Aggregates.Keys.Select(k => k.Name), k => k.Name)
                 .Select(f => new AggregateInfo(f.Name, false))
                 .ToArray();
         return aggregates.Concat(notImplemented).ToArray();
@@ -86,7 +86,7 @@ public class BabyKustoEngine
             .Select(f => new FunctionInfo(f.Key.Name, true))
             .ToArray();
         var notImplemented =
-            GlobalState.Default.Functions.Except(BuiltInScalarFunctions.Functions.Keys)
+            GlobalState.Default.Functions.ExceptBy<FunctionSymbol,string>(BuiltInScalarFunctions.Functions.Keys.Select(k=>k.Name),k=>k.Name)
                 .Select(f => new FunctionInfo(f.Name, false))
                 .ToArray();
         return funcs.Concat(notImplemented)
