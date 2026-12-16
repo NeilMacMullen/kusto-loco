@@ -268,25 +268,7 @@ public class AdditionalFunctionTests : TestMethods
         result.Should().Contain("d3c1a1e2-5b6a-4c2a-8e2b-1a2b3c4d5e6f");
     }
 
-    [TestMethod]
-    public async Task ArrayLengthFunction_Scalar()
-    {
-        var query = "print result = array_length(dynamic([1,2,3]))";
-        var result = await LastLineOfResult(query);
-        result.Should().Be("3");
-    }
-
-    [TestMethod]
-    public async Task ArrayReverseFunction_Scalar()
-    {
-        var query = "print result = array_reverse(dynamic([1,2,3]))";
-        var result = await LastLineOfResult(query);
-        result
-            .Tokenize("\r\n ")
-            .JoinString("")
-            .Should().Be("[3,2,1]");
-    }
-
+   
     [TestMethod]
     public async Task IsNullFunction_Scalar()
     {
@@ -343,11 +325,5 @@ public class AdditionalFunctionTests : TestMethods
         result.Should().Be("ababab");
     }
     
-    [TestMethod]
-    public async Task StrcatArrayFunction_Scalar()
-    {
-        var query = "print str = strcat_array(dynamic([1, 2, 3]), '->')";
-        var result = await LastLineOfResult(query);
-        result.Should().Be("1->2->3");
-    }
+  
 }

@@ -248,6 +248,8 @@ internal static class BuiltInScalarFunctions
         SubstringFunction.Register(Functions);
         ArrayRotateLeftFunction.Register(Functions);
         ArrayRotateRightFunction.Register(Functions);
+        ArrayShiftLeftFunction.Register(Functions);
+        ArrayShiftRightFunction.Register(Functions);
         Base64Decode.Register(Functions);
         Base64Encode.Register(Functions);
         BinaryAnd.Register(Functions);
