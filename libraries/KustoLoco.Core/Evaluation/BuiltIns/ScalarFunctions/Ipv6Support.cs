@@ -5,6 +5,7 @@ using System;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json.Nodes;
 
 namespace KustoLoco.Core.Evaluation.BuiltIns.Impl;
 
@@ -68,6 +69,108 @@ internal static class Ipv6Support
         if (bits > 128) return null;
 
         return (ipv & MaskFor(bits)) == (basev & MaskFor(bits));
+    }
+
+    public static bool? InAnyRange(string ip, JsonNode ranges)
+    {
+        if (string.IsNullOrEmpty(ip) || ranges is not JsonArray arr) return null;
+        if (!TryParse(ip, out var ipv, out _)) return null;
+
+        foreach (var item in arr)
+        {
+            var cidr = item?.ToString();
+            if (string.IsNullOrEmpty(cidr)) continue;
+
+            var slash = cidr.IndexOf('/');
+            if (slash < 0)
+            {
+                if (TryParse(cidr, out var basev, out _) && ipv == basev) return true;
+                continue;
+            }
+
+            if (!int.TryParse(cidr.Substring(slash + 1), CultureInfo.InvariantCulture, out var bits) || bits < 0)
+                continue;
+            if (!TryParse(cidr.Substring(0, slash), out var rangeBase, out var baseWasIpv4)) continue;
+            if (baseWasIpv4)
+            {
+                if (bits > 32) continue;
+                bits += 96;
+            }
+            else if (bits > 128)
+            {
+                continue;
+            }
+
+            var mask = MaskFor(bits);
+            if ((ipv & mask) == (rangeBase & mask)) return true;
+        }
+
+        return false;
+    }
+
+    public static bool? MaskedEqual(string a, string b, long? prefixArg)
+    {
+        var result = Masked(a, b, prefixArg, out var av, out var bv);
+        return result is null ? null : av == bv;
+    }
+
+    public static long? MaskedCompare(string a, string b, long? prefixArg)
+    {
+        var result = Masked(a, b, prefixArg, out var av, out var bv);
+        return result is null ? null : av == bv ? 0L : av < bv ? -1L : 1L;
+    }
+
+    private static bool? Masked(string a, string b, long? prefixArg, out UInt128 av, out UInt128 bv)
+    {
+        av = 0;
+        bv = 0;
+        if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return null;
+
+        var prefixA = SplitPrefix(a, out var addressA, out var hasPrefixA);
+        var prefixB = SplitPrefix(b, out var addressB, out var hasPrefixB);
+        if (!TryParse(addressA, out var valueA, out var addressAWasIpv4) ||
+            !TryParse(addressB, out var valueB, out var addressBWasIpv4)) return null;
+
+        if (hasPrefixA && addressAWasIpv4)
+        {
+            if (prefixA > 32) return null;
+            prefixA += 96;
+        }
+        if (hasPrefixB && addressBWasIpv4)
+        {
+            if (prefixB > 32) return null;
+            prefixB += 96;
+        }
+
+        var bits = Math.Min(Math.Min(prefixA, prefixB), prefixArg ?? 128);
+        if (bits < 0 || bits > 128) return null;
+
+        var mask = MaskFor((int)bits);
+        av = valueA & mask;
+        bv = valueB & mask;
+        return true;
+    }
+
+    private static int SplitPrefix(string token, out string address, out bool hasPrefix)
+    {
+        var slash = token.IndexOf('/');
+        if (slash < 0)
+        {
+            address = token;
+            hasPrefix = false;
+            return 128;
+        }
+
+        address = token.Substring(0, slash);
+        if (int.TryParse(token.Substring(slash + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out var bits) &&
+            bits >= 0 && bits <= 128)
+        {
+            hasPrefix = true;
+            return bits;
+        }
+
+        hasPrefix = false;
+        return 128;
     }
 
     // A /0 must be handled separately: UInt128 shifts mask the count by 127, so `MaxValue << 128` would be MaxValue

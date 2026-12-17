@@ -222,6 +222,10 @@ internal static class BuiltInScalarFunctions
         HasAnyIpv4PrefixFunction.Register(Functions);
         ParseIpv4Function.Register(Functions);
         ParseIpv6Function.Register(Functions);
+        Ipv6IsInRangeFunction.Register(Functions);
+        Ipv6IsInAnyRangeFunction.Register(Functions);
+        Ipv6IsMatchFunction.Register(Functions);
+        Ipv6CompareFunction.Register(Functions);
         IsAsciiFunction.Register(Functions);
         IsFiniteFunction.Register(Functions);
         IsInfFunction.Register(Functions);
