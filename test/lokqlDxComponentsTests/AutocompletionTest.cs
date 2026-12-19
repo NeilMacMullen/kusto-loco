@@ -336,6 +336,7 @@ public class AutocompletionTest
         var res1 = await SubTest(false);
         var res2 = await SubTest(true);
 
+        res1.Should().Contain("rag_s1.json");
         res1.Should().BeEquivalentTo(res2);
         return;
 
@@ -349,15 +350,16 @@ public class AutocompletionTest
 
             await f.Editor.TextArea.Type(".load /tmp/ra");
             await f.Editor.ShouldEventuallySatisfy(x => x.Text.Should().Be(".load /tmp/ra"));
+            await f.CompletionWindow.ShouldEventuallySatisfy(x => x.IsOpen.Should().BeTrue());
             if (loseFocus)
             {
                 f.Editor.TextArea.FindLogicalAncestorOfType<Window>()!.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-                f.CompletionWindow.IsOpen.Should().BeFalse();
+                await f.CompletionWindow.ShouldEventuallySatisfy(x => x.IsOpen.Should().BeFalse());
             }
 
             await f.Editor.TextArea.Type("g_");
             await f.CompletionWindow.ShouldEventuallySatisfy(x => x.IsOpen.Should().BeTrue());
-            return f.CompletionWindow.GetCurrentCompletionListEntries().Select(x => x.Text);
+            return f.CompletionWindow.GetCurrentCompletionListEntries().Select(x => x.Text).ToArray();
         }
     }
 }

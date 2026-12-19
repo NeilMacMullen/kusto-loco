@@ -1201,6 +1201,21 @@ print toscalar(letters | summarize mx=min(bitmap));";
     }
 
     [TestMethod]
+    public async Task DecimalTableRealLiteralsKeepPrecisionAcrossColumns()
+    {
+        var query = "datatable(a:decimal, b:long) [1.345, 1, 1e-3, 2] | summarize total = sum(a)";
+        var result = await LastLineOfResult(query);
+        result.Should().Be("1.346");
+    }
+
+    [TestMethod]
+    public async Task DecimalTableOutOfRangeRealLiteralReportsError()
+    {
+        var result = await Result("datatable(a:decimal) [1e100]");
+        result.Error.Should().NotBeEmpty();
+    }
+
+    [TestMethod]
     public async Task DecimalRound()
     {
         var query = "print result = round(decimal(3.14159), 2)";
