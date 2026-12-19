@@ -89,6 +89,9 @@ internal partial class TreeEvaluator
             hasScalar = hasScalar || argResult.IsScalar;
         }
 
+        if (impl is IAggregateImplWithRawArguments rawImpl)
+            return rawImpl.Invoke(context.Chunk, rawArguments, node.ResultType);
+
         var arguments = BuiltInsHelper.CreateResultArray(rawArguments);
 
         if (node.ResultType is TupleSymbol tuple)
