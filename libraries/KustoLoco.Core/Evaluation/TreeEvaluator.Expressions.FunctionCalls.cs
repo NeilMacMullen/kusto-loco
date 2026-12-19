@@ -98,6 +98,17 @@ internal partial class TreeEvaluator
             foreach (var sym in tuple.Columns)
             {
                 var index = context.Chunk.Table.Type.Columns.IndexOf(sym);
+                if (index < 0 && (node.Signature.Symbol == Kusto.Language.Aggregates.ArgMax_Deprecated ||
+                                  node.Signature.Symbol == Kusto.Language.Aggregates.ArgMin_Deprecated))
+                {
+                    var prefix = tuple.Columns[0].Name + "_";
+                    if (sym.Name.StartsWith(prefix, StringComparison.Ordinal))
+                    {
+                        var source = context.Chunk.Table.Type.Columns.FirstOrDefault(c => c.Name == sym.Name.Substring(prefix.Length));
+                        if (source != null)
+                            index = context.Chunk.Table.Type.Columns.IndexOf(source);
+                    }
+                }
                 if (index < 0)
                 {
                    //this is a very nasty hack to deal with constructs such as arg_max(sin(X),*)

@@ -256,6 +256,12 @@ internal static class BuiltInScalarFunctions
         ArrayShiftRightFunction.Register(Functions);
         Base64Decode.Register(Functions);
         Base64Encode.Register(Functions);
+        Base64DecodeString.Register(Functions);
+        Base64DecodeToArray.Register(Functions);
+        Base64DecodeToGuid.Register(Functions);
+        Base64EncodeString.Register(Functions);
+        Base64EncodeFromArray.Register(Functions);
+        Base64EncodeFromGuid.Register(Functions);
         BinaryAnd.Register(Functions);
         BinaryOr.Register(Functions);
         BinaryXor.Register(Functions);
