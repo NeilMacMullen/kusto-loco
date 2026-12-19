@@ -331,6 +331,8 @@ internal static class BuiltInScalarFunctions
         UrlEncodeComponentFunction.Register(Functions);
         ExtractFunction.Register(Functions);
         ParseJsonFunction.Register(Functions);
+        DynamicToJsonFunction.Register(Functions);
+        ToUtf8FunctionImpl.Register(Functions);
         ArraySortAscFunction.Register(Functions);
         ArraySortDescFunction.Register(Functions);
         ArrayLengthFunction.Register(Functions);
@@ -363,15 +365,44 @@ internal static class BuiltInScalarFunctions
         ExtractAllFunction.Register(Functions);
         ParseUrlFunction.Register(Functions);
         ParseUrlQueryFunction.Register(Functions);
+        UnicodeCodepointsFromStringFunction.Register(Functions);
+        UnicodeCodepointsToStringFunction.Register(Functions);
 
         //can't generate because arbitrary number of arguments
         BagPackFunctionImpl.Register(Functions);
         BagMergeFunctionImpl.Register(Functions);
         PackAllFunctionImpl.Register(Functions);
+        PackArrayFunctionImpl.Register(Functions);
         SetUnionFunctionImpl.Register(Functions);
         SetIntersectFunctionImpl.Register(Functions);
         SetDifferenceFunctionImpl.Register(Functions);
         GeoInfoFromIpFunctionImpl.Register(Functions);
         ParseUserAgentFunctionImpl.Register(Functions);
+
+        WeekOfYearFunction.Register(Functions);
+
+        RegisterAlias("arraylength", "array_length");
+        RegisterAlias("array_strcat", "strcat_array");
+        RegisterAlias("datepart", "datetime_part");
+        RegisterAlias("extractall", "extract_all");
+        RegisterAlias("getmonth", "monthofyear");
+        RegisterAlias("notempty", "isnotempty");
+        RegisterAlias("notnull", "isnotnull");
+        RegisterAlias("parsejson", "parse_json");
+        RegisterAlias("parseurl", "parse_url");
+        RegisterAlias("parseurlquery", "parse_urlquery");
+        RegisterAlias("toboolean", "tobool");
+        RegisterAlias("todynamic", "parse_json");
+        RegisterAlias("totime", "totimespan");
+        RegisterAlias("week_of_year", "weekofyear");
+    }
+
+    private static void RegisterAlias(string alias, string implementationName)
+    {
+        var aliasSymbol = Kusto.Language.GlobalState.Default.Functions.Single(function =>
+            string.Equals(function.Name, alias, StringComparison.OrdinalIgnoreCase));
+        var implementation = Functions.Single(function =>
+            string.Equals(function.Key.Name, implementationName, StringComparison.OrdinalIgnoreCase)).Value;
+        Functions.Add(aliasSymbol, implementation);
     }
 }
