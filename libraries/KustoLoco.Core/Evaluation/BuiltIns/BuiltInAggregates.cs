@@ -115,6 +115,7 @@ internal static class BuiltInAggregates
         MaxIfAggregate.Register(Aggregates);
 
         TakeAny.Register(Aggregates);
+        TakeAnyIfAggregate.Register(Aggregates);
 
         Aggregates.Add(
             Kusto.Language.Aggregates.Percentile,
