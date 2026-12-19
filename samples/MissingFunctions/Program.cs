@@ -27,3 +27,16 @@ Console.WriteLine();
 Console.WriteLine($"{missingAggregates.Length} aggregate functions not implemented:");
 foreach (var name in missingAggregates)
     Console.WriteLine(name);
+
+var missingOperators = engine.GetImplementedQueryOperatorList()
+    .Where(o => !o.Implemented)
+    .Select(o => o.Name)
+    .OrderBy(n => n, StringComparer.Ordinal)
+    .ToArray();
+Console.WriteLine();
+Console.WriteLine($"{missingOperators.Length} query operators without a translator implementation:");
+foreach (var name in missingOperators)
+    Console.WriteLine(name);
+
+Console.WriteLine();
+Console.WriteLine("Operators with a translator may still be partially supported (for example, evaluate and make-series).");
