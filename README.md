@@ -60,6 +60,8 @@ Kusto-Loco even comes with a Powershell module that allows you use KQL queries i
 
 The project is still in active development and APIs may change.  However, the core engine is stable and and is actively used in a production environment.  Some KQL operators and functions are not yet implemented. 
 
+Run `dotnet run --project samples/MissingFunctions` to list missing scalar functions, aggregates, and query operators. The query-operator report identifies syntax without a translator implementation; operators with a translator can still have unsupported forms or options.
+
 The `percentiles` and weighted percentile aggregates use exact nearest-rank selection. Their results can differ from the approximate `percentile` aggregate.
 
 Variance, standard deviation, and covariance aggregates treat datetime and timespan inputs as 100-nanosecond ticks. Kusto compatibility for these temporal inputs has not been verified.
