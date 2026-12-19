@@ -53,5 +53,7 @@ internal abstract class IRNodeVisitor<TResult, TContext>
     public abstract TResult VisitExternalDataExpression(IRExternalDataExpression node, TContext context);
     public abstract TResult VisitMakeSeriesOperator(IRMakeSeriesOperatorNode node, TContext context);
     public abstract TResult VisitIpLookupOperator(IRIpLookupOperatorNode node, TContext context);
+    public abstract TResult VisitSampleOperator(IRSampleOperatorNode node, TContext context);
+    public abstract TResult VisitConsumeOperator(IRConsumeOperatorNode node, TContext context);
 
 }

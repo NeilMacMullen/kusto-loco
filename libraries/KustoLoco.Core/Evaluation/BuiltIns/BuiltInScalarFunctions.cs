@@ -249,6 +249,14 @@ internal static class BuiltInScalarFunctions
         ToLowerFunction.Register(Functions);
         ToUpperFunction.Register(Functions);
         ReplaceStringFunction.Register(Functions);
+        ReplaceFunction.Register(Functions);
+        ReplaceRegexFunction.Register(Functions);
+        ReplaceStringsFunctionImpl.Register(Functions);
+        TranslateFunction.Register(Functions);
+        GetTypeFunction.Register(Functions);
+        HashMd5Function.Register(Functions);
+        HashSha1Function.Register(Functions);
+        HashSha256Function.Register(Functions);
         SubstringFunction.Register(Functions);
         ArrayRotateLeftFunction.Register(Functions);
         ArrayRotateRightFunction.Register(Functions);
