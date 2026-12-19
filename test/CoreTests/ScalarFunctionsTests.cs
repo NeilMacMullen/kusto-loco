@@ -112,6 +112,26 @@ This string will be base64 encoded
         Test(query, expected);
     }
 
+    [Fact]
+    public void TestAdditionalBase64Functions()
+    {
+        var query = """
+                    print
+                        encodedString=base64_encodestring("Kusto"),
+                        decodedString=base64_decodestring("S3VzdG8="),
+                        encodedArray=base64_encode_fromarray(dynamic([75,117,115,116,111])),
+                        decodedArray=base64_decode_toarray("S3VzdG8="),
+                        encodedGuid=base64_encode_fromguid(guid("00112233-4455-6677-8899-aabbccddeeff")),
+                        decodedGuid=base64_decode_toguid("MyIRAFVEd2aImaq7zN3u/w==")
+                    """;
+        var expected = @"
+encodedString:string; decodedString:string; encodedArray:string; decodedArray:dynamic; encodedGuid:string; decodedGuid:guid
+------------------
+S3VzdG8=; Kusto; S3VzdG8=; [75,117,115,116,111]; MyIRAFVEd2aImaq7zN3u/w==; 00112233-4455-6677-8899-aabbccddeeff
+";
+        Test(query, expected);
+    }
+
     private static void Test(string query, string expectedOutput)
     {
         var engine = BabyKustoEngine.CreateForTest();
