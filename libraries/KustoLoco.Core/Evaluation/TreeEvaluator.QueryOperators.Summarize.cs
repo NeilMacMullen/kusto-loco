@@ -30,21 +30,16 @@ internal partial class TreeEvaluator
         for (var i = 0; i < node.Aggregations.ChildCount; i++)
             aggregationExpressions.Add(node.Aggregations.GetTypedChild(i));
 
-        //we have to go to some trouble to ensure we use the correct types since
-        //the parser gets it wrong this only applies to things like
-        //sumarize max(int(a)) not tuples ops like summarize arg_max
+        // Use the translated types, including promoted scalar results alongside tuple aggregates.
         var symbol = (TableSymbol)node.ResultType;
-        
         var types = byExpressions.Concat(aggregationExpressions)
-            .Select(n => n.ResultType);
-        if (!types.Any(t => t is TupleSymbol))
-        {
-            var columns = symbol.Columns.Zip(types)
-                .Select((pair) => new ColumnSymbol(pair.First.Name, pair.Second))
-                .ToArray();
-
-             symbol = new TableSymbol(symbol.Name, columns);
-        }
+            .SelectMany(n => n.ResultType is TupleSymbol tuple
+                ? tuple.Columns.Select(column => column.Type)
+                : new[] { n.ResultType });
+        var columns = symbol.Columns.Zip(types)
+            .Select(pair => new ColumnSymbol(pair.First.Name, pair.Second))
+            .ToArray();
+        symbol = new TableSymbol(symbol.Name, columns);
 
         var result = new SummarizeResultTable(this, context.Left.Value, context, byExpressions,
             aggregationExpressions, symbol);
@@ -164,6 +159,7 @@ internal partial class TreeEvaluator
 
 
                 var chunkContext = _context with { Chunk = bucketChunk };
+                var resultColumnIndex = summarySet.ByValues.Length;
                 for (var i = 0; i < _aggregationExpressions.Count; i++)
                 {
                     var aggregationExpression = _aggregationExpressions[i];
@@ -172,17 +168,13 @@ internal partial class TreeEvaluator
                     {
                         MyDebug.Assert(scalar.Type.Simplify() == aggregationExpression.ResultType.Simplify(),
                             $"Aggregation expression produced wrong type {SchemaDisplay.GetText(scalar.Type)}, expected {SchemaDisplay.GetText(aggregationExpression.ResultType)}.");
-                        resultColumns[summarySet.ByValues.Length + i].Add(scalar.Value);
+                        resultColumns[resultColumnIndex++].Add(scalar.Value);
                     }
 
                     if (aggregationResult is RowResult rowResult)
                     {
-                        var offset = 0;
                         foreach (var v in rowResult.Values)
-                        {
-                            resultColumns[summarySet.ByValues.Length + offset].Add(v);
-                            offset++;
-                        }
+                            resultColumns[resultColumnIndex++].Add(v);
                     }
                 }
             }

@@ -370,9 +370,13 @@ internal partial class IRTranslator : DefaultSyntaxVisitor<IRNode>
             if (BuiltInAggregates.TryGetOverload(functionSymbol, expectedReturnType, irArguments, parameters,
                     out var aggregateOverload))
             {
-                irArguments = irArguments.Take(aggregateOverload!.NumParametersToMatch).ToArray();
-                parameters = parameters.Take(aggregateOverload.NumParametersToMatch).ToList();
-                ApplyTypeCoercions(irArguments, aggregateOverload);
+                if (!aggregateOverload!.PreserveRemainingArguments)
+                {
+                    irArguments = irArguments.Take(aggregateOverload.NumParametersToMatch).ToArray();
+                    parameters = parameters.Take(aggregateOverload.NumParametersToMatch).ToList();
+                }
+                ApplyTypeCoercions(irArguments, aggregateOverload,
+                    aggregateOverload.PreserveRemainingArguments ? aggregateOverload.NumParametersToMatch : int.MaxValue);
                 return new IRAggregateCallNode(signature, aggregateOverload, parameters, IRListNode.From(irArguments),
                     expectedReturnType);
             }
@@ -389,11 +393,12 @@ internal partial class IRTranslator : DefaultSyntaxVisitor<IRNode>
             $"Function {functionSymbol.Name}{SchemaDisplay.GetText(functionSymbol)} is not implemented for arguments {string.Join(", ", arguments.Select(arg => SchemaDisplay.GetText(arg.ResultType)))}");
     }
 
-    private static void ApplyTypeCoercions(IRExpressionNode[] irArguments, OverloadInfoBase overloadInfo)
+    private static void ApplyTypeCoercions(IRExpressionNode[] irArguments, OverloadInfoBase overloadInfo,
+        int maxArguments = int.MaxValue)
 
     {
         var loop = overloadInfo.RepeatParams;
-        for (var i = 0; i < irArguments.Length; i++)
+        for (var i = 0; i < Math.Min(irArguments.Length, maxArguments); i++)
         {
             var p = loop ? 0 : i;
             if (overloadInfo.ParameterTypes[p].Simplify() != irArguments[i].ResultType.Simplify())
