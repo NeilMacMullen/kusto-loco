@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Input;
 using AvaloniaEdit;
+using Intellisense;
+using Kusto.Language.Editor;
 using lokqlDxComponents.Models;
 using lokqlDxComponents.Services;
 using lokqlDxComponents.ViewModels;
@@ -54,8 +56,12 @@ public class CompletionManager : IDisposable
         if (_completionWindow.IsOpen) return false;
 
         var currentLineText = _editorHelper.GetCurrentLineText();
+        var offset = _textEditor.CaretOffset;
+        var version = _textEditor.Document.Version;
 
         var result = await _vm._intellisenseClient.GetPathCompletions(currentLineText);
+        if (_textEditor.CaretOffset != offset || _textEditor.Document.Version != version)
+            return false;
         if (result.IsEmpty()) return false;
 
         var opts = new CompletionRequest
@@ -100,30 +106,38 @@ public class CompletionManager : IDisposable
 
     public async Task HandleKeyDown(TextInputEventArgs e)
     {
+        var originalOffset = _textEditor.CaretOffset;
+        var originalVersion = _textEditor.Document.Version;
         // don't return early here if it successfully closes, will break nested dir autocompletion i.e. /abc/d/...
         _completionWindow.CloseIfEmpty();
 
         if (await ShowPathCompletions())
             return;
 
+        if (_textEditor.CaretOffset != originalOffset || _textEditor.Document.Version != originalVersion)
+            return;
+
+        var line = _editorHelper.GetCurrentLineText().TrimStart();
+        var isCommand = line.StartsWith('.') || line.StartsWith('#');
+        var leftOfCaret = _editorHelper.TextToLeftOfCaret();
+        if (e.Text == "$" && leftOfCaret.EndsWith("$$"))
+        {
+            _completionWindow.Close();
+            return;
+        }
         var options = e.Text switch
         {
             // only show completions if we are at the start of a line
-            "." when _editorHelper.TextToLeftOfCaret().TrimStart() is "." => new()
+            "." when leftOfCaret.TrimStart() is "." => new()
             {
                 Completions = _vm.InternalCommands
             },
-            "|" => new()
-            {
-                Completions = _vm.KqlOperatorEntries,
-                Prefix = " "
-            },
-            "@" => new()
+            "@" when !isCommand => new()
             {
                 Completions = _vm.GetColumns(_editorHelper.GetTextAroundCursor()),
                 Rewind = 1
             },
-            "[" => new()
+            "[" when !isCommand => new()
             {
                 Completions = _vm.GetTables(_editorHelper.GetTextAroundCursor()),
                 Rewind = 1
@@ -132,7 +146,11 @@ public class CompletionManager : IDisposable
             {
                 Completions = _vm.SettingNames
             },
-            "?" => new()
+            "(" when leftOfCaret.EndsWith("$(") && !leftOfCaret.EndsWith("$$(") => new()
+            {
+                Completions = _vm.SettingNames
+            },
+            "?" when !isCommand => new()
             {
                 Completions = _vm.KqlFunctionEntries,
                 Rewind = 1
@@ -140,10 +158,119 @@ public class CompletionManager : IDisposable
             _ => CompletionRequest.Empty
         };
 
-        ShowCompletions(options);
+        if (options.Completions.Count > 0)
+        {
+            _completionWindow.Close();
+            ShowCompletions(options);
+            return;
+        }
 
+        if (e.Text == "$" || (e.Text == "(" && leftOfCaret.EndsWith("$(")))
+        {
+            _completionWindow.Close();
+            return;
+        }
+
+        if (!_completionWindow.IsOpen && e.Text is { Length: 1 })
+            ShowKustoCompletions(e.Text[0]);
     }
 
+    private void ShowKustoCompletions(char key)
+    {
+        var document = _textEditor.Document;
+        var caret = _textEditor.CaretOffset;
+        var current = document.GetLineByOffset(caret);
+        var currentText = document.GetText(current.Offset, current.Length);
+        if (currentText.TrimStart().StartsWith('.') || currentText.TrimStart().StartsWith('#'))
+            return;
+
+        var leftOfCaret = document.GetText(current.Offset, caret - current.Offset);
+        if (System.Text.RegularExpressions.Regex.IsMatch(leftOfCaret, @"\$\(?[a-zA-Z0-9_.]*$"))
+            return;
+
+        var first = current;
+        while (first.PreviousLine is { } previous && IsQueryLine(previous))
+            first = previous;
+        var last = current;
+        while (last.NextLine is { } next && IsQueryLine(next))
+            last = next;
+
+        var left = document.GetText(first.Offset, caret - first.Offset);
+        var right = document.GetText(caret, last.EndOffset - caret);
+        var interpolatedLeft = _vm.InterpolateCompletionText(left);
+        var interpolatedRight = _vm.InterpolateCompletionText(right);
+        // Only the final query block of the pre-query text shares scope with this block.
+        var contextLines = new List<string>();
+        foreach (var line in _vm.CompletionContext.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith('.') || trimmed.StartsWith('#'))
+                contextLines.Clear();
+            else
+                contextLines.Add(line);
+        }
+        var context = contextLines.Count == 0
+            ? ""
+            : _vm.InterpolateCompletionText(string.Join("\n", contextLines)) + "\n";
+        var position = context.Length + interpolatedLeft.Length;
+        var service = new KustoCodeService(_vm.GetCompletionCode(context + interpolatedLeft + interpolatedRight));
+        CompletionInfo result;
+        if (service.ShouldAutoComplete(position, key))
+            result = service.GetCompletionItems(position);
+        else
+        {
+            if (!char.IsLetterOrDigit(key) && key != '_')
+                return;
+            result = service.GetCompletionItems(position);
+            var editEnd = result.EditStart + result.EditLength;
+            if (editEnd <= position || !service.ShouldAutoComplete(editEnd, key))
+                return;
+        }
+        var startInLeft = result.EditStart - context.Length;
+        var originalStart = startInLeft - (interpolatedLeft.Length - left.Length);
+        if (originalStart < 0 || originalStart > left.Length ||
+            _vm.InterpolateCompletionText(left[..originalStart]).Length != startInLeft)
+            return;
+        var endInRight = result.EditStart + result.EditLength - position;
+        if (endInRight < 0)
+            return;
+        var originalEnd = 0;
+        if (endInRight > 0)
+        {
+            while (originalEnd < right.Length &&
+                   _vm.InterpolateCompletionText(right[..originalEnd]).Length < endInRight)
+                originalEnd++;
+            if (_vm.InterpolateCompletionText(right[..originalEnd]).Length != endInRight)
+                return;
+        }
+
+        var items = result.Items.Select(item => new KustoCompletionData(item,
+            _vm._intellisenseClient._imageProvider.GetImage(item.Kind switch
+            {
+                CompletionKind.Table => IntellisenseHint.Table,
+                CompletionKind.Column => IntellisenseHint.Column,
+                CompletionKind.BuiltInFunction or CompletionKind.AggregateFunction or
+                    CompletionKind.LocalFunction or CompletionKind.DatabaseFunction => IntellisenseHint.Function,
+                _ => IntellisenseHint.None
+            }))).ToArray();
+        _completionWindow.ShowCompletions(new ShowCompletionOptions
+        {
+            Completions = items,
+            OnCompletionWindowDataPopulated = window =>
+            {
+                window.StartOffset = first.Offset + originalStart;
+                window.EndOffset = caret + originalEnd;
+                window.CompletionList.SelectItem(document.GetText(window.StartOffset, caret - window.StartOffset));
+            }
+        });
+        return;
+
+        bool IsQueryLine(AvaloniaEdit.Document.DocumentLine line)
+        {
+            var text = document.GetText(line.Offset, line.Length).Trim();
+            return text.Length > 0 && !text.StartsWith('.') && !text.StartsWith('#');
+        }
+    }
 
     public void Dispose()
     {

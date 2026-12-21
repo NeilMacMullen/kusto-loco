@@ -1,4 +1,6 @@
 using Intellisense;
+using Kusto.Language;
+using KustoLoco.Core;
 using KustoLoco.Core.Settings;
 using Lokql.Engine;
 using lokqlDxComponents;
@@ -18,6 +20,11 @@ public class MockResourceProvider : ICompletionManagerServiceLocator, IIntellise
 
     public required IntellisenseClientAdapter _intellisenseClient { get; set; }
     public required SchemaIntellisenseProvider _schemaIntellisenseProvider { get; set; }
+    public KustoQueryContext QueryContext { get; } = new();
+    public string CompletionContext { get; set; } = "";
+    public KustoCode GetCompletionCode(string query) => QueryContext.GetParseTreeWithTables(query);
+    public Func<string, string> Interpolate { get; set; } = text => text;
+    public string InterpolateCompletionText(string text) => Interpolate(text);
     public void AddSettingsForIntellisense(KustoSettingsProvider settings) => throw new NotImplementedException();
 
     public void SetSchema(SchemaLine[] getSchema) => _schemaIntellisenseProvider.SetSchema(getSchema);

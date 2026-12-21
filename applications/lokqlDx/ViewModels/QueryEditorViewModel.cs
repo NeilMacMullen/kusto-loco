@@ -3,6 +3,7 @@ using AvaloniaEdit.Document;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Intellisense;
+using Kusto.Language;
 using Kusto.Language.Editor;
 using KustoLoco.Core;
 using KustoLoco.Core.Settings;
@@ -66,6 +67,9 @@ public partial class QueryEditorViewModel : ObservableObject, IDisposable, IInte
     public int EditorOffset { get; set; }
 
     public IntellisenseClientAdapter _intellisenseClient { get; }
+    public string CompletionContext => QueryContextViewModel.Text;
+    public KustoCode GetCompletionCode(string query) => _explorer.GetCurrentContext().GetParseTreeWithTables(query);
+    public string InterpolateCompletionText(string text) => _explorer.Interpolate(text);
 
 
     public void Dispose()

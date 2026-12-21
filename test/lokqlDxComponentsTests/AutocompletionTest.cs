@@ -4,12 +4,166 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using AwesomeAssertions;
+using KustoLoco.Core;
 using lokqlDxComponentsTests.Fixtures;
 
 namespace lokqlDxComponentsTests;
 
 public class AutocompletionTest
 {
+    [AvaloniaFact]
+    public async Task KustoCompletion_SuggestsAndInsertsTableWithoutPrompt()
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.QueryContext.AddTable(TableBuilder.CreateEmpty("TrafficEvents", 0));
+
+        await f.Editor.TextArea.Type("Traff");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("TrafficEvents"));
+        await f.Editor.TextArea.Press(PhysicalKey.Enter);
+        await f.Editor.ShouldEventuallySatisfy(x => x.Text.Should().Be("TrafficEvents\n| "));
+    }
+
+    [AvaloniaFact]
+    public async Task KustoCompletion_UsesColumnsFromPipeline()
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.QueryContext.AddTable(TableBuilder.CreateEmpty("Traffic", 0)
+            .WithColumn<string>("ClientAddress", []));
+
+        await f.Editor.TextArea.Type("Traffic | where Clie");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("ClientAddress"));
+        await f.Editor.TextArea.Press(PhysicalKey.Enter);
+        await f.Editor.ShouldEventuallySatisfy(x => x.Text.Should().Be("Traffic | where ClientAddress "));
+    }
+
+    [AvaloniaFact]
+    public async Task KustoCompletion_DoesNotOpenInsideDotCommand()
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.QueryContext.AddTable(TableBuilder.CreateEmpty("TrafficEvents", 0));
+
+        await f.Editor.TextArea.Type(".unknown Traff");
+        f.CompletionWindow.IsOpen.Should().BeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(".unknown [")]
+    [InlineData(".unknown ?")]
+    [InlineData(".unknown @")]
+    public async Task LegacyKqlTriggers_DoNotOpenInsideDotCommands(string input)
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.KqlFunctionEntries = [new("example")];
+        f.ResourceProvider.SetSchema([new() { Table = "example", Column = "example", Command = "" }]);
+
+        await f.Editor.TextArea.Type(input);
+        f.CompletionWindow.IsOpen.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task KustoCompletion_UsesPreQueryLetDeclarations()
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.CompletionContext = ".set thing value\nlet LocalThreshold = 10;";
+        await f.Editor.TextArea.Type("print LocalThres");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("LocalThreshold"));
+    }
+
+    [AvaloniaFact]
+    public async Task KustoCompletion_DoesNotOpenInStringLiteral()
+    {
+        var f = new AutocompletionTestFixture();
+        f.Editor.Text = "print 'abxx'";
+        f.Editor.CaretOffset = "print 'ab".Length;
+        await f.Editor.TextArea.Type("c");
+        f.CompletionWindow.IsOpen.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task KustoCompletion_InsertsFunctionWithCaretInArguments()
+    {
+        var f = new AutocompletionTestFixture();
+        await f.Editor.TextArea.Type("print isempt");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("isempty"));
+        await f.Editor.TextArea.Press(PhysicalKey.Enter);
+        f.Editor.Text.Should().Be("print isempty()");
+        f.Editor.CaretOffset.Should().Be("print isempty(".Length);
+    }
+
+    [AvaloniaFact]
+    public async Task KustoCompletion_UsesInterpolatedTableAndPreservesVariable()
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.QueryContext.AddTable(TableBuilder.CreateEmpty("Traffic", 0)
+            .WithColumn<string>("ClientAddress", []));
+        f.ResourceProvider.Interpolate = text => text.Replace("$table", "Traffic");
+
+        await f.Editor.TextArea.Type("$table | where Clie");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("ClientAddress"));
+        await f.Editor.TextArea.Press(PhysicalKey.Enter);
+        await f.Editor.ShouldEventuallySatisfy(x => x.Text.Should().Be("$table | where ClientAddress "));
+    }
+
+    [AvaloniaFact]
+    public async Task KustoCompletion_UsesOnlyCurrentQueryBlock()
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.QueryContext.AddTable(TableBuilder.CreateEmpty("Traffic", 0)
+            .WithColumn<string>("ClientAddress", []));
+        f.ResourceProvider.CompletionContext = ".set thing value\n";
+        f.Editor.Text = ".unknown stuff\nTraffic | where Cli";
+        f.Editor.CaretOffset = f.Editor.Text.Length;
+
+        await f.Editor.TextArea.Type("e");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("ClientAddress"));
+    }
+
+    [AvaloniaFact]
+    public async Task KustoCompletion_ReplacesRestOfWordAtCaret()
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.QueryContext.AddTable(TableBuilder.CreateEmpty("Traffic", 0)
+            .WithColumn<string>("ClientAddress", []));
+        f.Editor.Text = "Traffic | where Clixxx == 'test'";
+        f.Editor.CaretOffset = "Traffic | where Cli".Length;
+
+        await f.Editor.TextArea.Type("e");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("ClientAddress"));
+        await f.Editor.TextArea.Press(PhysicalKey.Enter);
+        await f.Editor.ShouldEventuallySatisfy(x => x.Text.Should().Be("Traffic | where ClientAddress == 'test'"));
+    }
+
+    [AvaloniaFact]
+    public async Task Settings_ParenthesizedExpansionPreservesPrefix()
+    {
+        var f = new AutocompletionTestFixture
+        {
+            ResourceProvider = { SettingNames = [new("example")] }
+        };
+        await f.Editor.TextArea.Type("$(exa");
+        await f.CompletionWindow.ShouldEventuallySatisfy(x => x.IsOpen.Should().BeTrue());
+        await f.Editor.TextArea.Press(PhysicalKey.Enter);
+        await f.Editor.ShouldEventuallySatisfy(x => x.Text.Should().Be("$(example"));
+    }
+
+    [AvaloniaFact]
+    public async Task Settings_EscapedDollarDoesNotSuggestVariables()
+    {
+        var f = new AutocompletionTestFixture
+        {
+            ResourceProvider = { SettingNames = [new("example")] }
+        };
+        await f.Editor.TextArea.Type("$$(exa");
+        f.CompletionWindow.IsOpen.Should().BeFalse();
+    }
+
     [AvaloniaFact]
     public async Task GeneralCompletionBehavior_ObviousNonmatch_ClosesWindow()
     {
@@ -75,16 +229,8 @@ public class AutocompletionTest
     [AvaloniaFact]
     public async Task KqlOperators_PrependsSpaceOnInsertion()
     {
-        var f = new AutocompletionTestFixture
-        {
-            ResourceProvider =
-            {
-                KqlOperatorEntries =
-                [
-                    new("summarize")
-                ]
-            }
-        };
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.QueryContext.AddTable(TableBuilder.CreateEmpty("traffic", 0));
 
 
         await f.Editor.TextArea.Type("traffic |sum");
@@ -94,7 +240,7 @@ public class AutocompletionTest
         );
 
         await f.Editor.TextArea.Press(PhysicalKey.Enter);
-        await f.Editor.ShouldEventuallySatisfy(x => x.Text.Should().Be("traffic | summarize"));
+        await f.Editor.ShouldEventuallySatisfy(x => x.Text.Should().StartWith("traffic | summarize"));
     }
 
     [AvaloniaFact]
