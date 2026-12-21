@@ -11,6 +11,26 @@ namespace lokqlDxComponentsTests;
 
 public class AutocompletionTest
 {
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("\r\n\r\nprint 'another query'")]
+    public async Task KustoCompletion_AfterSummarizeBy_PlacesCaretAtInsertedText(string suffix)
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.QueryContext.AddTable(TableBuilder.CreateEmpty("data", 0)
+            .WithColumn<DateTime>("Timestamp", [])
+            .WithColumn<string>("Category", []));
+        var prefix = ".drknow arla-all allcontacts\r\ndata | where Timestamp > ago(3d)\r\n| summarize count() by";
+        f.Editor.Text = prefix + suffix;
+        f.Editor.CaretOffset = prefix.Length;
+
+        await f.Editor.TextArea.Type(" ");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c => c.IsOpen.Should().BeTrue());
+        await f.Editor.TextArea.Press(PhysicalKey.Enter);
+        f.Editor.Text.Should().Be(prefix + " Category" + suffix);
+        f.Editor.CaretOffset.Should().Be((prefix + " Category").Length);
+    }
+
     [AvaloniaFact]
     public async Task KustoCompletion_SuggestsAndInsertsTableWithoutPrompt()
     {

@@ -16,13 +16,14 @@ public class KustoCompletionData(CompletionItem item, IImage? image) : ICompleti
 
     public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
     {
+        var offset = completionSegment.Offset;
         var before = item.BeforeText;
-        if (completionSegment.Offset > 0 &&
-            textArea.Document.GetCharAt(completionSegment.Offset - 1) == '|' &&
+        if (offset > 0 &&
+            textArea.Document.GetCharAt(offset - 1) == '|' &&
             !before.StartsWith(' '))
             before = " " + before;
         var text = before + item.AfterText;
         textArea.Document.Replace(completionSegment, text);
-        textArea.Caret.Offset = completionSegment.Offset + before.Length;
+        textArea.Caret.Offset = offset + before.Length;
     }
 }
