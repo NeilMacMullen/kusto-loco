@@ -41,6 +41,6 @@ Examples:
         public bool NoHeader { get; set; }
 
         [Option('s',"separator", HelpText = "Separator character")]
-        public string Separator { get; set; } = ",";
+        public string Separator { get; set; } = string.Empty;
     }
 }
