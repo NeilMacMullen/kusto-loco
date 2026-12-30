@@ -243,6 +243,7 @@ internal static class BuiltInScalarFunctions
         StrcatArrayFunction.Register(Functions);
         ArrayConcatFunction.Register(Functions);
         ArrayReverseFunction.Register(Functions);
+        SeriesFunctions.Register(Functions);
         StrRepFunction.Register(Functions);
         CountOfFunction.Register(Functions);
         IndexOfFunction.Register(Functions);
