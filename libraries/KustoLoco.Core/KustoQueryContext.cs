@@ -202,6 +202,13 @@ public class KustoQueryContext
         return engine.Parse([],query);
     }
 
+    public KustoCode GetParseTreeWithTables(string query)
+    {
+        var engine = new BabyKustoEngine(new NullConsole(), _settings);
+        engine.AddAdditionalFunctions(_additionalFunctions);
+        return engine.Parse(Tables().ToArray(), query);
+    }
+
     /// <summary>
     ///     Runs a query against the context without attempting to load tables mentioned in the query
     /// </summary>
