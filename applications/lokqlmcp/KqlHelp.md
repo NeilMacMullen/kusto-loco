@@ -20,6 +20,7 @@ This server runs queries with KustoLoco, an in-process KQL engine. It supports m
 ## Render
 - If a query ends with `render <charttype>` (for example `columnchart`, `barchart`, `linechart`, `piechart`, `scatterchart`, `areachart` or `timechart`), the result comes back as a PNG image.
 - `render scatterchart with (kind=map)` cannot be drawn as an image. The tabular data is returned instead.
+- `render columnchart` and `render barchart` stack series by default. Add `with (kind=unstacked)` to show the series side by side.
 - Use `with (title="...")` to set the chart title.
 - Use `with (xtitle="...", ytitle="...")` to override the horizontal and vertical axis titles. Omitted titles keep their defaults; empty strings hide them.
 - Keep the number of series and points reasonable. Aggregate with `summarize ... by bin(...)` before rendering.
