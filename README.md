@@ -37,6 +37,9 @@ webview.NavigateToString(KustoResultRenderer.RenderToHtml(result)); //render cha
 ```
 
 If you just want to get started playing around with KQL on your own file-based data you can use the supplied [LokqlDX](https://github.com/NeilMacMullen/kusto-loco/wiki/LokqlDX) cross-platform application. 
+
+On Windows, recently opened or saved workspaces appear in LokqlDX's taskbar jump list. Windows' recent-items setting must be enabled. If upgrading an existing installation, unpin and repin LokqlDX to update an older taskbar shortcut.
+
 <img width="1604" height="974" alt="image" src="https://github.com/user-attachments/assets/af0e7112-8355-4d6a-a333-aa35cc0ff86e" />
 
 
