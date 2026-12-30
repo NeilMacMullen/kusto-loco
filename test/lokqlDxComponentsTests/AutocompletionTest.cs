@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using AwesomeAssertions;
+using Kusto.Language.Symbols;
 using KustoLoco.Core;
 using Lokql.Engine.Commands;
 using lokqlDxComponentsTests.Fixtures;
@@ -12,6 +13,49 @@ namespace lokqlDxComponentsTests;
 
 public class AutocompletionTest
 {
+    [AvaloniaTheory]
+    [InlineData("requests", "name", "string", true)]
+    [InlineData("requests", "duration", "real", false)]
+    [InlineData("requests", "success", "bool", false)]
+    [InlineData("requests", "timestamp", "datetime", false)]
+    [InlineData("traces", "severityLevel", "int", false)]
+    public async Task KustoCompletion_AppInsightsColumnsSuggestTypeAppropriateOperators(
+        string table, string column, string type, bool supportsContains)
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.SetSchema(CommandProcessor.Default().GetRegisteredSchema());
+        var code = f.ResourceProvider.GetCompletionCode("", ".appinsights resource");
+        code.Globals.Database.Tables.Single(t => t.Name == table)
+            .Columns.Single(c => c.Name == column).Type.Name.Should().Be(type);
+        f.Editor.Text = $".appinsights resource\n{table} | where {column}";
+        f.Editor.CaretOffset = f.Editor.Text.Length;
+
+        await f.Editor.TextArea.Type(" ");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c => c.IsOpen.Should().BeTrue());
+        var operators = f.CompletionWindow.GetCurrentCompletionListEntries().Select(x => x.Text);
+        operators.Should().Contain(type == "bool" ? "and" : "==");
+        if (type is "real" or "int" or "datetime")
+            operators.Should().Contain(">");
+        if (supportsContains)
+            operators.Should().Contain("contains");
+        else
+            operators.Should().NotContain("contains");
+    }
+
+    [Fact]
+    public void AppInsightsSchema_AllColumnsHaveRecognizedTypes()
+    {
+        var schema = CommandProcessor.Default().GetRegisteredSchema()
+            .Where(line => line.Command == ".appinsights").ToArray();
+        schema.Should().NotBeEmpty();
+        foreach (var column in schema)
+        {
+            column.Type.Should().NotBeNullOrWhiteSpace($"{column.Table}.{column.Column} needs a type");
+            ScalarTypes.GetSymbol(column.Type).Should().NotBeNull(
+                $"{column.Table}.{column.Column} must have a recognized KQL type");
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(".appinsights resource 1d\n", "")]
     [InlineData(".appinsights resource 1d\n\n", "")]
