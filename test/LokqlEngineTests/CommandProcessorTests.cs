@@ -66,6 +66,27 @@ public class CommandProcessorTests
     }
 
     [TestMethod]
+    public async Task SaveTsvUsesTabByDefault()
+    {
+        var console = new NullConsole();
+        var explorer = new InteractiveTableExplorer(console, new KustoSettingsProvider(), CommandProcessor.Default(),
+            new NullResultRenderingSurface(), new Dictionary<Kusto.Language.Symbols.FunctionSymbol, KustoLoco.Core.Evaluation.BuiltIns.ScalarFunctionInfo>());
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.tsv");
+        try
+        {
+            await explorer.RunInput("print Name='Alice', Count=1");
+            await explorer.RunInput($".save {path}");
+
+            var contents = await File.ReadAllTextAsync(path);
+            contents.Should().Be("Name\tCount\r\nAlice\t1\r\n");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
     public void LsFilesCommandIsRegisteredAndSupportsFiles()
     {
         var processor = CommandProcessor.Default();

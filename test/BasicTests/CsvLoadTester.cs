@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using AwesomeAssertions;
+using CsvHelper;
 using KustoLoco.Core;
 using KustoLoco.Core.Console;
 using KustoLoco.Core.Settings;
@@ -293,6 +294,64 @@ public class CsvLoadTester
         var nameData = table.GetColumnData(0).ToArray();
         var firstValue = nameData[0] as string;
         firstValue.Should().Be("acd");
+    }
+
+    [TestMethod]
+    public async Task TestMultiCharacterSeparatorUsesFirstCharacterForLoadAndSave()
+    {
+        var console = new SystemConsole();
+        var settings = new KustoSettingsProvider();
+        settings.Set(CsvSerializer.CsvSerializerSettings.Separator.Name, "|ignored");
+        settings.Set(CsvSerializer.CsvSerializerSettings.SkipTypeInference.Name, "true");
+        var serializer = CsvSerializer.Default(settings, console);
+        var table = serializer.LoadFromString("Name|Count\nacd|100", "data");
+        table.Type.Columns.Select(c => c.Name).Should().Equal("Name", "Count");
+        var context = CreateContext();
+        context.AddTable(table);
+
+        var stream = new MemoryStream();
+        await serializer.SaveTable(stream, await context.RunQuery("data"));
+        System.Text.Encoding.UTF8.GetString(stream.ToArray()).Should().Be("Name|Count\r\nacd|100\r\n");
+    }
+
+    [TestMethod]
+    public void TestHeaderOnlyFileRetainsColumns()
+    {
+        var serializer = CsvSerializer.Default(new KustoSettingsProvider(), new SystemConsole());
+        var table = serializer.LoadFromString("Name,Count", "data");
+
+        table.Type.Columns.Select(c => c.Name).Should().Equal("Name", "Count");
+        table.RowCount.Should().Be(0);
+    }
+
+    [TestMethod]
+    public void TestMalformedAndMissingFieldsThrow()
+    {
+        var serializer = CsvSerializer.Default(new KustoSettingsProvider(), new SystemConsole());
+
+        Action malformed = () => serializer.LoadTable(
+            new MemoryStream(System.Text.Encoding.UTF8.GetBytes("Name,Count\n\"bad\"quote,1")), "data");
+        Action missing = () => serializer.LoadTable(
+            new MemoryStream(System.Text.Encoding.UTF8.GetBytes("Name,Count\nacd")), "data");
+
+        malformed.Should().Throw<CsvFormatException>();
+        missing.Should().Throw<IndexOutOfRangeException>();
+    }
+
+    [TestMethod]
+    public async Task TestQuotedFieldsRoundTrip()
+    {
+        var settings = new KustoSettingsProvider();
+        settings.Set(CsvSerializer.CsvSerializerSettings.SkipTypeInference.Name, "true");
+        var serializer = CsvSerializer.Default(settings, new SystemConsole());
+        var table = serializer.LoadFromString("Name,Note\nAlice,\"a,b \"\"quoted\"\"\nsecond line\"", "data");
+        var context = CreateContext();
+        context.AddTable(table);
+        var stream = new MemoryStream();
+
+        await serializer.SaveTable(stream, await context.RunQuery("data"));
+        var roundTrip = serializer.LoadFromString(System.Text.Encoding.UTF8.GetString(stream.ToArray()), "data");
+        roundTrip.GetColumnData(1).ToArray().Should().Equal("a,b \"quoted\"\nsecond line");
     }
 
     [TestMethod]
