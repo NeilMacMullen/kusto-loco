@@ -68,7 +68,9 @@ public partial class QueryEditorViewModel : ObservableObject, IDisposable, IInte
 
     public IntellisenseClientAdapter _intellisenseClient { get; }
     public string CompletionContext => QueryContextViewModel.Text;
-    public KustoCode GetCompletionCode(string query) => _explorer.GetCurrentContext().GetParseTreeWithTables(query);
+    public KustoCode GetCompletionCode(string query, string precedingText) =>
+        SchemaIntellisenseProvider.WithCommandSchemas(
+            _explorer.GetCurrentContext().GetParseTreeWithTables(query), precedingText);
     public string InterpolateCompletionText(string text) => _explorer.Interpolate(text);
 
 

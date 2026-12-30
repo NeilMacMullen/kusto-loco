@@ -37,7 +37,7 @@ webview.NavigateToString(KustoResultRenderer.RenderToHtml(result)); //render cha
 ```
 
 If you just want to get started playing around with KQL on your own file-based data you can use the supplied [LokqlDX](https://github.com/NeilMacMullen/kusto-loco/wiki/LokqlDX) cross-platform application. 
-Its query editor offers context-aware KQL completions using the current table schemas, while retaining completion for dot commands, file paths and `$` settings. Accepting an operator such as `project` automatically offers the next relevant suggestions. Kusto's suggestions may include functions or operators that the local engine does not yet implement.
+Its query editor offers context-aware KQL completions using the current table schemas, while retaining completion for dot commands, file paths and `$` settings. Following a dot command such as `.appinsights`, registered command schemas provide table and column suggestions even before the command runs; loaded tables retain their actual schemas. Accepting an operator such as `project` automatically offers the next relevant suggestions. Kusto's suggestions may include functions or operators that the local engine does not yet implement.
 <img width="1604" height="974" alt="image" src="https://github.com/user-attachments/assets/af0e7112-8355-4d6a-a333-aa35cc0ff86e" />
 
 

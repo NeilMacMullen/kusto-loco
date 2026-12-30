@@ -5,12 +5,73 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using AwesomeAssertions;
 using KustoLoco.Core;
+using Lokql.Engine.Commands;
 using lokqlDxComponentsTests.Fixtures;
 
 namespace lokqlDxComponentsTests;
 
 public class AutocompletionTest
 {
+    [AvaloniaTheory]
+    [InlineData(".appinsights resource 1d\n", "")]
+    [InlineData(".appinsights resource 1d\n\n", "")]
+    [InlineData("", ".appinsights resource 1d")]
+    public async Task KustoCompletion_UsesRegisteredCommandSchema(string prefix, string context)
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.SetSchema(CommandProcessor.Default().GetRegisteredSchema());
+        f.ResourceProvider.CompletionContext = context;
+        f.Editor.Text = prefix + "requests | project operatio";
+        f.Editor.CaretOffset = f.Editor.Text.Length;
+
+        await f.Editor.TextArea.Type("n");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("operation_Name"));
+    }
+
+    [AvaloniaFact]
+    public async Task KustoCompletion_SuggestsRegisteredTablesBeforeCommandExecution()
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.SetSchema(CommandProcessor.Default().GetRegisteredSchema());
+        f.Editor.Text = ".appinsights resource 1d\nreques";
+        f.Editor.CaretOffset = f.Editor.Text.Length;
+
+        await f.Editor.TextArea.Type("t");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("requests"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("print '.appinsights'\n\n")]
+    [InlineData(".appinsights-other resource\n")]
+    [InlineData("")]
+    public async Task KustoCompletion_DoesNotUseUninvokedCommandSchema(string prefix)
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.SetSchema(CommandProcessor.Default().GetRegisteredSchema());
+        f.Editor.Text = prefix + "reques";
+        f.Editor.CaretOffset = f.Editor.Text.Length;
+
+        await f.Editor.TextArea.Type("t");
+        f.CompletionWindow.GetCurrentCompletionListEntries().Select(x => x.Text).Should().NotContain("requests");
+    }
+
+    [AvaloniaFact]
+    public async Task KustoCompletion_RegisteredSchemaPreservesLoadedTables()
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.SetSchema(CommandProcessor.Default().GetRegisteredSchema());
+        f.ResourceProvider.QueryContext.AddTable(TableBuilder.CreateEmpty("requests", 0)
+            .WithColumn<string>("LoadedColumn", []));
+        f.Editor.Text = ".appinsights resource 1d\nrequests | project LoadedColum";
+        f.Editor.CaretOffset = f.Editor.Text.Length;
+
+        await f.Editor.TextArea.Type("n");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("LoadedColumn"));
+    }
+
     [AvaloniaTheory]
     [InlineData(PhysicalKey.Enter)]
     [InlineData(PhysicalKey.Tab)]

@@ -229,7 +229,9 @@ public class CompletionManager : IDisposable
             ? ""
             : _vm.InterpolateCompletionText(string.Join("\n", contextLines)) + "\n";
         var position = context.Length + interpolatedLeft.Length;
-        var service = new KustoCodeService(_vm.GetCompletionCode(context + interpolatedLeft + interpolatedRight));
+        var precedingText = _vm.CompletionContext + "\n" + document.GetText(0, first.Offset);
+        var service = new KustoCodeService(_vm.GetCompletionCode(
+            context + interpolatedLeft + interpolatedRight, precedingText));
         CompletionInfo result;
         if (force || service.ShouldAutoComplete(position, key))
             result = service.GetCompletionItems(position);

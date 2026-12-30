@@ -22,7 +22,8 @@ public class MockResourceProvider : ICompletionManagerServiceLocator, IIntellise
     public required SchemaIntellisenseProvider _schemaIntellisenseProvider { get; set; }
     public KustoQueryContext QueryContext { get; } = new();
     public string CompletionContext { get; set; } = "";
-    public KustoCode GetCompletionCode(string query) => QueryContext.GetParseTreeWithTables(query);
+    public KustoCode GetCompletionCode(string query, string precedingText) =>
+        _schemaIntellisenseProvider.WithCommandSchemas(QueryContext.GetParseTreeWithTables(query), precedingText);
     public Func<string, string> Interpolate { get; set; } = text => text;
     public string InterpolateCompletionText(string text) => Interpolate(text);
     public void AddSettingsForIntellisense(KustoSettingsProvider settings) => throw new NotImplementedException();
