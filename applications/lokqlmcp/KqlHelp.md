@@ -13,7 +13,7 @@ This server runs queries with KustoLoco, an in-process KQL engine. It supports m
 - Cross-cluster and cross-database queries are not supported.
 - Some operators are missing or only partly implemented. Examples include `evaluate` plugins (most are unavailable), `make-series` (limited), `mv-apply`, `partition`, `scan`, `fork`, `facet`, `find`, `search` and `externaldata`. Prefer `summarize`, `extend`, `project`, `where`, `join`, `union`, `mv-expand`, `top`, `sort`, `distinct` and `count`.
 - Some less common scalar and aggregate functions may be missing. If a function is reported as unknown, rewrite the expression with simpler primitives.
-- Time-series functions (`series_*`) and machine-learning plugins (`basket`, `autocluster`, `diffpatterns`) may not be available.
+- `series_add`, `series_subtract`, `series_multiply`, `series_divide`, and the `series_fill_forward`, `series_fill_backward`, `series_fill_const` and `series_fill_linear` functions are supported. Other time-series functions and machine-learning plugins (`basket`, `autocluster`, `diffpatterns`) may not be available.
 - Some `join` kinds and hints may not be supported. Inner, leftouter and similar common kinds work.
 - `let` statements and user-defined functions defined inline in the query work. Stored functions do not exist.
 

@@ -57,6 +57,14 @@ public class MakeSeriesOperatorTests : TestMethods
     }
 
     [TestMethod]
+    public async Task MakeSeries_DefaultCanUseLetValue()
+    {
+        var query = "let gap = 7; datatable(x:long)[0,2] " +
+                    "| make-series c=count() default=gap on x from 0 to 3 step 1";
+        (await SquashedLastLineOfResult(query)).Should().Contain("[1,7,1]");
+    }
+
+    [TestMethod]
     public async Task MakeSeries_InRange_StopIsInclusive()
     {
         // The 'in range(start, stop, step)' syntax has an INCLUSIVE stop, so range(0,10,2) -> 0,2,4,6,8,10 = 6 points
@@ -102,5 +110,43 @@ public class MakeSeriesOperatorTests : TestMethods
                     "| make-series c=count() default=0 on x from 1 to 3 step 1";
         var result = await SquashedLastLineOfResult(query);
         result.Should().Contain("[2,1]");
+    }
+
+    [TestMethod]
+    public async Task MakeSeries_IgnoresNullAxesAndGroupsOutsideBins()
+    {
+        var query = "datatable(g:string, x:long)['null-axis',long(null), 'outside',100, 'inside',0] " +
+                    "| make-series c=count() on x from 0 to 2 step 1 by g";
+        var result = await Result(query);
+        result.RowCount.Should().Be(1);
+        Squash(string.Join(",", result.GetRow(0))).Should().Contain("inside").And.Contain("[1,0]");
+    }
+
+    [TestMethod]
+    public async Task MakeSeries_PartialLastBinIncludesValuesBeyondEnd()
+    {
+        var query = "datatable(x:long)[long(null), 0, 10, 11, 12] " +
+                    "| make-series c=count() on x from 0 to 11 step 2";
+        (await SquashedLastLineOfResult(query)).Should().Contain("[1,0,0,0,0,2]");
+    }
+
+    [TestMethod]
+    public async Task MakeSeries_InRange_UsesAlignedBins()
+    {
+        var query = "datatable(x:long)[-1,0,1,2,5,6,7,8] " +
+                    "| make-series c=count() on x in range(1, 6, 2)";
+        (await SquashedLastLineOfResult(query)).Should().Contain("[2,1,1,2]").And.Contain("[0,2,4,6]");
+    }
+
+    [TestMethod]
+    public async Task MakeSeries_InRange_AlignsDatetimeBins()
+    {
+        var query = "datatable(t:datetime)[datetime(2024-01-01 00:00), datetime(2024-01-01 01:00), " +
+                    "datetime(2024-01-01 02:00), datetime(2024-01-01 03:00)] " +
+                    "| make-series c=count() on t in range(datetime(2024-01-01 01:00), " +
+                    "datetime(2024-01-01 03:00), 2h)";
+        var result = await SquashedLastLineOfResult(query);
+        result.Should().Contain("[2,2]").And.Contain("2024-01-01T00:00:00.0000000Z")
+            .And.Contain("2024-01-01T02:00:00.0000000Z");
     }
 }

@@ -62,6 +62,13 @@ The project is still in active development and APIs may change.  However, the co
 
 The `percentiles` and weighted percentile aggregates use exact nearest-rank selection. Their results can differ from the approximate `percentile` aggregate.
 
+Time-series support includes a limited `make-series` operator and the `series_add`, `series_subtract`,
+`series_multiply`, `series_divide`, `series_fill_forward`, `series_fill_backward`, `series_fill_const` and
+`series_fill_linear` functions. `make-series` currently requires explicit range bounds and materializes its input,
+so large datasets or ranges can consume substantial memory. Other `series_*` functions are not yet implemented.
+Non-finite series values serialize as strings; JSON round trips and some generic array operations can therefore lose
+their numeric identity.
+
 ## Credits and Contributors
 
 KustoLoco is a fork of the [BabyKusto](https://github.com/davidnx/baby-kusto-csharp) engine created by [DavidNx](https://github.com/davidnx),[Vicky Li](https://github.com/VickyLi2021) and [David Nissimoff](https://github.com/davidni) who appear to have developed the core engine as part of a Microsoft Hackathon.  

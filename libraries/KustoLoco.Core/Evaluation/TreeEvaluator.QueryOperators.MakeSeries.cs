@@ -31,8 +31,8 @@ internal partial class TreeEvaluator
         var toVal = ((ScalarResult)node.To.Accept(this, chunkContext)).Value;
         var stepVal = ((ScalarResult)node.Step.Accept(this, chunkContext)).Value;
 
-        // KQL make-series bins the axis into [from, to) buckets of width step (bin_at semantics): 'to' is
-        // NON-inclusive and the number of points is the count of start + i*step values strictly below 'to'. Temporal
+        // The main syntax uses bin_at and emits axis points strictly below 'to'; the last bin can extend past 'to'.
+        // The alternate syntax uses bin and includes the bin containing the stop. Temporal
         // axes are computed in exact integer ticks — datetime ticks (~6.3e17) exceed double's 2^53 exact-integer
         // range, so doing the arithmetic in double would drift the axis and mis-bin rows.
         var axisIsDateTime = fromVal is DateTime;
@@ -48,7 +48,13 @@ internal partial class TreeEvaluator
         {
             fromTicks = ToTicks(fromVal);
             stepTicks = ToTicks(stepVal);
-            var span = ToTicks(toVal) - fromTicks;
+            var toTicks = ToTicks(toVal);
+            if (node.StopInclusive && stepTicks > 0 && toTicks >= fromTicks)
+            {
+                fromTicks = BinTicks(fromTicks, stepTicks);
+                toTicks = BinTicks(toTicks, stepTicks);
+            }
+            var span = toTicks - fromTicks;
             if (stepTicks <= 0) binCount = 0;
             else if (node.StopInclusive) binCount = span >= 0 ? (int)(span / stepTicks) + 1 : 0;
             else binCount = span > 0 ? (int)((span + stepTicks - 1) / stepTicks) : 0;
@@ -57,7 +63,13 @@ internal partial class TreeEvaluator
         {
             fromD = ToDouble(fromVal);
             stepD = ToDouble(stepVal);
-            var span = ToDouble(toVal) - fromD;
+            var toD = ToDouble(toVal);
+            if (node.StopInclusive && stepD > 0 && toD >= fromD)
+            {
+                fromD = Math.Floor(fromD / stepD) * stepD;
+                toD = Math.Floor(toD / stepD) * stepD;
+            }
+            var span = toD - fromD;
             // The +/-1e-9 keeps an exact multiple from being mis-rounded by floating-point error.
             if (stepD <= 0) binCount = 0;
             else if (node.StopInclusive) binCount = span >= 0 ? (int)Math.Floor(span / stepD + 1e-9) + 1 : 0;
@@ -70,12 +82,33 @@ internal partial class TreeEvaluator
         var byColumns = node.ByColumns
             .Select(b => ((ColumnarResult)b.Accept(this, chunkContext)).Column)
             .ToArray();
+        var defaults = node.Defaults.Select((expression, i) => expression == null
+            ? DefaultZero(node.Aggregations[i].ResultType)
+            : expression.Accept(this, chunkContext) is ScalarResult scalar
+                ? scalar.Value
+                : throw new InvalidOperationException("make-series default must be a scalar expression."))
+            .ToArray();
 
         // Group rows by the by-values, and within a group index them by bin.
         var groups = new Dictionary<GroupKey, GroupState>();
         var groupOrder = new List<GroupKey>();
         for (var r = 0; r < rowCount; r++)
         {
+            var axisValue = axisColumn.GetRawDataValue(r);
+            if (axisValue == null) continue;
+            int bin;
+            if (temporal)
+            {
+                var t = ToTicks(axisValue);
+                bin = stepTicks > 0 && t >= fromTicks ? (int)((t - fromTicks) / stepTicks) : -1;
+            }
+            else
+            {
+                var axisD = ToDouble(axisValue);
+                bin = stepD > 0 ? (int)Math.Floor((axisD - fromD) / stepD) : -1;
+            }
+            if (bin < 0 || bin >= binCount) continue;
+
             var key = new GroupKey(byColumns.Select(c => c.GetRawDataValue(r)).ToArray());
             if (!groups.TryGetValue(key, out var state))
             {
@@ -83,19 +116,7 @@ internal partial class TreeEvaluator
                 groups[key] = state;
                 groupOrder.Add(key);
             }
-
-            int bin;
-            if (temporal)
-            {
-                var t = ToTicks(axisColumn.GetRawDataValue(r));
-                bin = stepTicks > 0 && t >= fromTicks ? (int)((t - fromTicks) / stepTicks) : -1;
-            }
-            else
-            {
-                var axisD = ToDouble(axisColumn.GetRawDataValue(r));
-                bin = stepD > 0 ? (int)Math.Floor((axisD - fromD) / stepD) : -1;
-            }
-            if (bin >= 0 && bin < binCount) state.BinRows[bin].Add(r);
+            state.BinRows[bin].Add(r);
         }
 
         var outBuilders = ColumnHelpers.CreateBuildersForTable(resultSchema);
@@ -113,16 +134,13 @@ internal partial class TreeEvaluator
             // one series per aggregate: aggregate the rows in each bin, gap-fill empty bins with the default.
             for (var a = 0; a < node.Aggregations.Count; a++)
             {
-                // ADX fills empty bins with the per-aggregate default; when no 'default=' clause is written the default
-                // is 0 (typed to the aggregate's result), not null. An explicit 'default=<null>' still fills with null.
-                var fill = node.DefaultProvided[a] ? node.Defaults[a] : DefaultZero(node.Aggregations[a].ResultType);
                 var series = new JsonArray();
                 for (var i = 0; i < binCount; i++)
                 {
                     var rows = state.BinRows[i];
                     if (rows.Count == 0)
                     {
-                        series.Add(ToJson(fill));
+                        series.Add(ToJson(defaults[a]));
                         continue;
                     }
 
@@ -166,6 +184,13 @@ internal partial class TreeEvaluator
         decimal m => (long)m,
         _ => 0
     };
+
+    private static long BinTicks(long value, long step)
+    {
+        var remainder = value % step;
+        if (remainder < 0) remainder += step;
+        return value - remainder;
+    }
 
     private static object DefaultZero(TypeSymbol t) =>
         t == ScalarTypes.Real ? 0.0 :

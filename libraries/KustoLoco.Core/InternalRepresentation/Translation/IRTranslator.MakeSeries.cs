@@ -14,17 +14,14 @@ internal partial class IRTranslator
     public override IRNode VisitMakeSeriesOperator(MakeSeriesOperator node)
     {
         var aggregations = new List<IRExpressionNode>();
-        var defaults = new List<object?>();
-        var defaultProvided = new List<bool>();
+        var defaults = new List<IRExpressionNode?>();
         foreach (var aggElement in node.Aggregates)
         {
             if (aggElement.Element is not MakeSeriesExpression mse) continue;
             aggregations.Add((IRExpressionNode)mse.Expression.Accept(this));
-            object? def = null;
-            if (mse.DefaultExpression?.Expression.Accept(this) is IRLiteralExpressionNode lit)
-                def = lit.Value;
-            defaults.Add(def);
-            defaultProvided.Add(mse.DefaultExpression is not null);
+            defaults.Add(mse.DefaultExpression == null
+                ? null
+                : (IRExpressionNode)mse.DefaultExpression.Expression.Accept(this));
         }
 
         var axis = (IRExpressionNode)node.OnClause.Expression.Accept(this);
@@ -59,7 +56,7 @@ internal partial class IRTranslator
         // The 'in range(start, stop, step)' alternate syntax has an inclusive stop; 'from .. to ..' does not.
         var stopInclusive = node.RangeClause is MakeSeriesInRangeClause;
 
-        return new IRMakeSeriesOperatorNode(aggregations, defaults, defaultProvided, axis, from, to, step, byColumns,
+        return new IRMakeSeriesOperatorNode(aggregations, defaults, axis, from, to, step, byColumns,
             stopInclusive, node.ResultType);
     }
 }
