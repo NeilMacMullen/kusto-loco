@@ -23,7 +23,7 @@ public class CompletionWindowWrapper(TextArea textArea)
 
     public void Close()
     {
-        if (_completionWindow is not { IsOpen:false } c) return;
+        if (_completionWindow is not { } c) return;
         c.Close();
 
         _completionWindow = null;
@@ -31,6 +31,7 @@ public class CompletionWindowWrapper(TextArea textArea)
 
     public void ShowCompletions(ShowCompletionOptions options)
     {
+        if (IsOpen) return;
         var completions = options.Completions;
         var onCompletionWindowDataPopulated = options.OnCompletionWindowDataPopulated;
         if (!completions.Any())
