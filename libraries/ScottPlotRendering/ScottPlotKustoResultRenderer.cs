@@ -208,7 +208,7 @@ public static class ScottPlotKustoResultRenderer
             FixupAxisForLadder(plot, accessor);
         }
 
-        FinishUiPreferences(plot, settings);
+        FinishUiPreferences(plot, result, settings);
         return ri.Build();
     }
 
@@ -219,8 +219,11 @@ public static class ScottPlotKustoResultRenderer
             ? ordered.AccumulateY()
             : ordered;
 
-    private static void FinishUiPreferences(Plot plot, KustoSettingsProvider settings)
+    private static void FinishUiPreferences(Plot plot, KustoQueryResult result, KustoSettingsProvider settings)
     {
+        plot.Axes.Bottom.Label.Text = result.Visualization.PropertyOr("xtitle", plot.Axes.Bottom.Label.Text);
+        plot.Axes.Left.Label.Text = result.Visualization.PropertyOr("ytitle", plot.Axes.Left.Label.Text);
+
         plot.Axes.Bottom.Label.FontSize = settings.GetIntOr("scottplot.axes.bottom.label.fontsize", 12);
         plot.Axes.Left.Label.FontSize = settings.GetIntOr("scottplot.axes.left.label.fontsize", 12);
         plot.Axes.Bottom.Label.Rotation = (float)settings.GetDoubleOr("scottplot.axes.bottom.label.rotation", 0.0);
