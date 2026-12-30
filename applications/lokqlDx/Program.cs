@@ -47,6 +47,7 @@ public static AppBuilder BuildAvaloniaApp()
         try
         {
             Console.WriteLine("starting");
+            WindowsJumpList.Initialize();
             var container = new DiContainer();
             BuildAvaloniaApp(container).StartWithClassicDesktopLifetime(args);
         }

@@ -41,7 +41,11 @@ public class RegistryOperations
                 null,
                 "\"" + exe + "\" \"%1\"");
 
+            Registry.SetValue($@"HKEY_CURRENT_USER\Software\Classes\{progId}",
+                "AppUserModelID", WindowsJumpList.AppId);
             Registry.SetValue($@"HKEY_CURRENT_USER\Software\Classes\.{WorkspaceManager.Extension}", null, progId);
+            Registry.SetValue($@"HKEY_CURRENT_USER\Software\Classes\.{WorkspaceManager.Extension}\OpenWithProgids",
+                progId, string.Empty);
             if (!quiet)
                 await _dialogService.ShowMessageBox(
                     $"Lokqldx now registered with .{WorkspaceManager.Extension} files ");
