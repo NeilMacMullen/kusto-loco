@@ -73,4 +73,80 @@ public class SeriesFunctionTests : TestMethods
         var result = await Result("print result = series_divide(dynamic([1,0]), 0)");
         result.ToJsonString().Should().Contain("\"Infinity\"").And.Contain("\"NaN\"");
     }
+
+    [TestMethod]
+    [DataRow("series_abs(dynamic([-2,0,3,null,\"x\"]))", "[2,0,3,null,null]")]
+    [DataRow("series_sign(dynamic([-2,0,3]))", "[-1,0,1]")]
+    [DataRow("series_ceiling(dynamic([-1.5,1.5,2]))", "[-1,2,2]")]
+    [DataRow("series_floor(dynamic([-1.5,1.5,2]))", "[-2,1,2]")]
+    [DataRow("series_exp(dynamic([0,null]))", "[1,null]")]
+    [DataRow("series_log(dynamic([1,0,-1]))", "[0,\"-Infinity\",\"NaN\"]")]
+    [DataRow("series_sin(dynamic([0]))", "[0]")]
+    [DataRow("series_cos(dynamic([0]))", "[1]")]
+    [DataRow("series_tan(dynamic([0]))", "[0]")]
+    [DataRow("series_asin(dynamic([0,2]))", "[0,\"NaN\"]")]
+    [DataRow("series_acos(dynamic([1,2]))", "[0,\"NaN\"]")]
+    [DataRow("series_atan(dynamic([0]))", "[0]")]
+    [DataRow("series_pow(dynamic([2,3,null]), 2)", "[4,9,null]")]
+    [DataRow("series_pow(2, dynamic([2,3]))", "[4,8]")]
+    [DataRow("series_equals(dynamic([1,2,null]), dynamic([1,3]))", "[true,false,null]")]
+    [DataRow("series_not_equals(dynamic([1,2]), 2)", "[true,false]")]
+    [DataRow("series_greater(dynamic([1,2]), 1)", "[false,true]")]
+    [DataRow("series_greater_equals(dynamic([1,2]), 1)", "[true,true]")]
+    [DataRow("series_less(1, dynamic([1,2]))", "[false,true]")]
+    [DataRow("series_less_equals(dynamic([1,2]), 1)", "[true,false]")]
+    [DataRow("series_equals(dynamic([9007199254740992,9007199254740993]), dynamic([9007199254740993,9007199254740993]))", "[false,true]")]
+    [DataRow("series_abs(dynamic([\"x\",null]))", "[null,null]")]
+    [DataRow("series_greater(dynamic([\"x\"]), 1)", "[null]")]
+    [DataRow("series_pow(dynamic([\"x\"]), 2)", "[null]")]
+    [DataRow("series_sign(dynamic([-1.5,0.0,1.5]))", "[-1,0,1]")]
+    [DataRow("series_cos(dynamic([]))", "[]")]
+    public async Task SeriesMathAndComparisons(string expression, string expected)
+    {
+        (await SquashedLastLineOfResult($"print result = {expression}")).Should().Be(expected);
+    }
+
+    [TestMethod]
+    public async Task SeriesStatisticsAndCorrelation()
+    {
+        (await SquashedLastLineOfResult(
+            "print s=series_stats_dynamic(dynamic([3,1,5,1])) | project pack_array(s.min, s.min_idx, s.max, s.max_idx, s.avg, s.variance, s.sum, s.len)"))
+            .Should().Be("[1,1,5,2,2.5,3.6666666666666665,10,4]");
+        (await SquashedLastLineOfResult(
+            "print s=series_stats_dynamic(dynamic([null,2,4]), true) | project pack_array(s.min_idx, s.avg, s.variance)"))
+            .Should().Be("[1,3,2]");
+        (await LastLineOfResult("print series_stats_dynamic(dynamic([1,null,3]))")).Should().Be("<null>");
+        (await LastLineOfResult("print series_stats_dynamic(dynamic([null,null]), true)")).Should().Be("<null>");
+        (await LastLineOfResult("print series_abs(dynamic(null))")).Should().Be("<null>");
+        (await LastLineOfResult("print round(series_pearson_correlation(dynamic([1,2,3]), dynamic([3,2,1])), 12)"))
+            .Should().Be("-1");
+        (await LastLineOfResult("print series_pearson_correlation(dynamic([1,2]), dynamic([1]))"))
+            .Should().Be("<null>");
+        (await LastLineOfResult("print series_pearson_correlation(dynamic([1,null]), dynamic([1,2]))"))
+            .Should().Be("<null>");
+    }
+
+    [TestMethod]
+    [DataRow("series_dot_product(dynamic([1,2,3]), dynamic([4,5,6]))", "32")]
+    [DataRow("series_dot_product(dynamic([1,null,3,7]), dynamic([2,4,5]))", "17")]
+    [DataRow("series_dot_product(dynamic([\"x\",null]), dynamic([1,2]))", "0")]
+    [DataRow("series_dot_product(2, dynamic([1,2,3]))", "12")]
+    [DataRow("series_dot_product(dynamic([1,2,3]), 2)", "12")]
+    [DataRow("series_dot_product(dynamic([]), dynamic([1]))", "<null>")]
+    [DataRow("series_dot_product(dynamic(null), dynamic([1]))", "<null>")]
+    [DataRow("series_sum(dynamic([1,2,3,4]))", "10")]
+    [DataRow("series_magnitude(dynamic([3,4]))", "5")]
+    public async Task SeriesDotProduct(string expression, string expected)
+    {
+        (await LastLineOfResult($"print result = {expression}")).Should().Be(expected);
+    }
+
+    [TestMethod]
+    public async Task SeriesMathAndCorrelation_WorkOverColumns()
+    {
+        (await SquashedLastLineOfResult(
+            "datatable(a:dynamic, b:dynamic)[dynamic([1,2]), dynamic([2,4]), dynamic([-1,0]), dynamic([0,1])] " +
+            "| extend x=series_abs(a), r=round(series_pearson_correlation(a,b), 12), d=series_dot_product(a,b) | project pack_array(x,r,d)"))
+            .Should().Be("[[1,0],1,0]");
+    }
 }
