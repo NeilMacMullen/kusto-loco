@@ -310,6 +310,27 @@ public class AdditionalFunctionTests : TestMethods
     }
 
     [TestMethod]
+    public async Task TimespanFromUnitFunctions_ConvertToKustoTimespan()
+    {
+        var result = await LastLineOfResult(
+            "print a=timespan_from_ticks(123) == timespan(00:00:00.0000123), " +
+            "b=timespan_from_microseconds(1) == timespan(00:00:00.000001), " +
+            "c=timespan_from_seconds(1.5) == 1.5s, " +
+            "d=timespan_from_milliseconds(1.5) == timespan(00:00:00.0015)");
+
+        result.Should().Be("True,True,True,True");
+    }
+
+    [TestMethod]
+    public async Task TimespanFromMicroseconds_PreservesNegativeValues()
+    {
+        var result = await LastLineOfResult(
+            "print timespan_from_microseconds(-1000000) == -1s");
+
+        result.Should().Be("True");
+    }
+
+    [TestMethod]
     public async Task ToGuidFunction_Scalar()
     {
         var query = "print result = toguid('d3c1a1e2-5b6a-4c2a-8e2b-1a2b3c4d5e6f')";

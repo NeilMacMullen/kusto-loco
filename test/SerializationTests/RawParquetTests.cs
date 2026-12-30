@@ -1,6 +1,8 @@
 using AwesomeAssertions;
+using KustoLoco.Core.Console;
+using KustoLoco.Core.Settings;
+using KustoLoco.FileFormats;
 using Parquet;
-using Parquet.Data;
 using Parquet.Schema;
 
 namespace SerializationTests;
@@ -8,43 +10,48 @@ namespace SerializationTests;
 [TestClass]
 public class RawParquetTests
 {
-    private async Task<byte[]> WriteTimespans(TimeSpan timespan)
+    private async Task<byte[]> WriteTimeValues(long[] values)
     {
         var stream = new MemoryStream();
-        var field = new TimeSpanDataField("Duration",TimeSpanFormat.MicroSeconds) ;
-
-        var schema = new ParquetSchema(new Field[]{field});
-        await using (var writer = await ParquetWriter.CreateAsync(schema, stream))
+        var field = new TimeDataField("Duration", TimeUnitPrecision.Micros);
+        await using (var writer = await ParquetWriter.CreateAsync(new ParquetSchema(field), stream))
         {
             using var groupWriter = writer.CreateRowGroup();
-            var dataColumn = new DataColumn(field, new [] {timespan});
-            await groupWriter.WriteColumnAsync(dataColumn);
+            await groupWriter.WriteAsync<long>(field, values.AsMemory());
         }
         return stream.ToArray();
     }
 
-    private async Task<TimeSpan?> ReadTimespan(byte[] bytes)
+    private async Task<long[]> ReadTimeValues(byte[] bytes)
     {
         var fileStream = new MemoryStream(bytes);
-        using var fileReader = await ParquetReader.CreateAsync(fileStream);
-        var rowGroup = await fileReader.ReadEntireRowGroupAsync();
-        var column = rowGroup[0];
-        return column.Data.GetValue(0) as TimeSpan?;
-    }
-
-    private async Task CheckTimeSpan(TimeSpan ts)
-    {
-        var bytes = await WriteTimespans(ts);
-        var ret = await  ReadTimespan(bytes);
-        ret.Should().Be(ts);
+        await using var fileReader = await ParquetReader.CreateAsync(fileStream);
+        using var rowGroup = fileReader.OpenRowGroupReader(0);
+        var field = fileReader.Schema.GetDataFields()[0];
+        var values = new long[checked((int)rowGroup.RowCount)];
+        await rowGroup.ReadAsync<long>(field, values.AsMemory());
+        return values;
     }
 
     [TestMethod]
-    public async Task TestTimespan()
+    public async Task ReadWriteTimeDataFieldAsMicrosecondIntegers()
     {
-        var longTs = DateTime.Now - DateTime.UnixEpoch;
-        await CheckTimeSpan(TimeSpan.FromDays(23));
-        await CheckTimeSpan(TimeSpan.FromDays(60));
+        var values = new[] { 1_987_200_000_000L, -10_000_000L };
+        var bytes = await WriteTimeValues(values);
+        (await ReadTimeValues(bytes)).Should().Equal(values);
+    }
 
+    [TestMethod]
+    public async Task LoadLegacyTimeFieldAsTimespan()
+    {
+        var microseconds = new[] { 1_987_200_000_000L, -10_000_000L };
+        var bytes = await WriteTimeValues(microseconds);
+        var loadResult = await new ParquetSerializer(new KustoSettingsProvider(), new NullConsole())
+            .LoadTable(new MemoryStream(bytes), "legacy");
+
+        var values = loadResult.Table.GetColumnData(0).ToArray();
+        values.Should().HaveCount(microseconds.Length);
+        for (var i = 0; i < microseconds.Length; i++)
+            values[i].Should().Be(TimeSpan.FromTicks(microseconds[i] * 10));
     }
 }
