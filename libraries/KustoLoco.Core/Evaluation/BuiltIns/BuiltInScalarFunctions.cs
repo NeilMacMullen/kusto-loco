@@ -323,6 +323,10 @@ internal static class BuiltInScalarFunctions
         DatetimePartFunction.Register(Functions);
         MakeDateTime.Register(Functions);
         MakeTimeSpan.Register(Functions);
+        TimespanFromMicrosecondsFunction.Register(Functions);
+        TimespanFromTicksFunction.Register(Functions);
+        TimespanFromSecondsFunction.Register(Functions);
+        TimespanFromMillisecondsFunction.Register(Functions);
         DateTimeUtcToLocalFunction.Register(Functions);
         DateTimeLocalToUtcFunction.Register(Functions);
         ToIntFunction.Register(Functions);
