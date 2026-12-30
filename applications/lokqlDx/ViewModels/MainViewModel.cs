@@ -497,7 +497,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         _explorer = CreateExplorer();
-        _workspaceManager.Load(path);
+        var loaded = _workspaceManager.Load(path);
         CurrentWorkspace = _workspaceManager.Workspace;
 
         //reset the list of queries
@@ -523,7 +523,7 @@ public partial class MainViewModel : ObservableObject
 
         Messaging.Send(new SchemaUpdateMessage(_explorer.GetSchema()));
         UpdateKustoDataPath();
-        UpdateMostRecentlyUsed(_workspaceManager.Path);
+        UpdateMostRecentlyUsed(_workspaceManager.Path, loaded);
     }
 
     private void RemoveAllDocs()
@@ -659,18 +659,19 @@ public partial class MainViewModel : ObservableObject
     {
         var queries = QueryLibrary.Persist();
         CurrentWorkspace.Queries = queries;
-        _workspaceManager.Save(path, CurrentWorkspace);
+        var saved = _workspaceManager.Save(path, CurrentWorkspace);
         ResetDirty();
-        UpdateMostRecentlyUsed(path);
+        UpdateMostRecentlyUsed(path, saved);
     }
 
-    private void UpdateMostRecentlyUsed(string path)
+    private void UpdateMostRecentlyUsed(string path, bool updateJumpList)
     {
         if (path.IsBlank())
             return;
         _preferencesManager.BringToTopOfMruList(path, CurrentWorkspace.Description);
 
-        //JumpList.AddToRecentCategory(path);
+        if (updateJumpList)
+            WindowsJumpList.AddWorkspace(path);
 
         RebuildRecentFilesList();
     }

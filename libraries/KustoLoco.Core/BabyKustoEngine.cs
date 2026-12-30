@@ -3,6 +3,7 @@
 
 using Kusto.Language;
 using Kusto.Language.Symbols;
+using Kusto.Language.Syntax;
 using KustoLoco.Core.Console;
 using KustoLoco.Core.Diagnostics;
 using KustoLoco.Core.Evaluation;
@@ -13,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 
 
@@ -20,6 +22,7 @@ namespace KustoLoco.Core;
 
 public readonly record struct FunctionInfo(string Name, bool Implemented);
 public readonly record struct AggregateInfo(string Name, bool Implemented);
+public readonly record struct QueryOperatorInfo(string Name, bool Implemented);
 
 public class BabyKustoEngine
 {
@@ -91,6 +94,46 @@ public class BabyKustoEngine
                 .ToArray();
         return funcs.Concat(notImplemented)
             .OrderBy(f => f.Name).ToArray();
+    }
+
+    /// <summary>
+    /// Reports whether each named Kusto query-operator syntax has a translator override.
+    /// An override does not imply support for every form or option of that operator.
+    /// </summary>
+    public IReadOnlyCollection<QueryOperatorInfo> GetImplementedQueryOperatorList()
+    {
+        var translatedTypes = typeof(IRTranslator)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(m => m.GetBaseDefinition().DeclaringType != typeof(IRTranslator))
+            .Select(m => m.GetParameters())
+            .Where(p => p.Length == 1 && typeof(QueryOperator).IsAssignableFrom(p[0].ParameterType))
+            .Select(p => p[0].ParameterType)
+            .ToHashSet();
+
+        return typeof(QueryOperator).Assembly.GetTypes()
+            .Where(t => !t.IsAbstract && typeof(QueryOperator).IsAssignableFrom(t)
+                        && t.Name.EndsWith("Operator", StringComparison.Ordinal)
+                        && t != typeof(BadQueryOperator))
+            .Select(t => new QueryOperatorInfo(GetQueryOperatorName(t), translatedTypes.Contains(t)))
+            .OrderBy(o => o.Name, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    private static string GetQueryOperatorName(Type type)
+    {
+        if (type == typeof(FilterOperator)) return "where";
+        if (type == typeof(MvApplyOperator)) return "mv-apply";
+        if (type == typeof(MvExpandOperator)) return "mv-expand";
+        if (type == typeof(ReduceByOperator)) return "reduce by";
+
+        var keywordName = type.Name[..^"Operator".Length] + "Keyword";
+        if (Enum.TryParse<SyntaxKind>(keywordName, out var keyword))
+        {
+            var text = SyntaxFacts.GetText(keyword);
+            if (!string.IsNullOrEmpty(text)) return text;
+        }
+
+        return type.Name;
     }
 
     private Dictionary<FunctionSymbol, ScalarFunctionInfo> GetAllFunctions()

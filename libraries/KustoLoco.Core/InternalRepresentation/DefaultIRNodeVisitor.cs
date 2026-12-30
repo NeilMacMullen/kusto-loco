@@ -97,6 +97,10 @@ internal abstract class DefaultIRNodeVisitor<TResult, TContext> : IRNodeVisitor<
 
     public override TResult VisitTakeOperator(IRTakeOperatorNode node, TContext context) =>
         DefaultVisit(node, context);
+    public override TResult VisitSampleOperator(IRSampleOperatorNode node, TContext context) =>
+        DefaultVisit(node, context);
+    public override TResult VisitConsumeOperator(IRConsumeOperatorNode node, TContext context) =>
+        DefaultVisit(node, context);
 
     public override TResult VisitGetSchemaOperator(IRGetSchemaOperatorNode node, TContext context) =>
         DefaultVisit(node, context);

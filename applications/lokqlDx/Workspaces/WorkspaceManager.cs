@@ -48,7 +48,7 @@ data
 ";
     }
 
-    public void Save(string path, Workspace workspace)
+    public bool Save(string path, Workspace workspace)
     {
         Path = path;
         try
@@ -57,19 +57,21 @@ data
             File.WriteAllText(Path, json);
             Workspace = workspace;
             Workspace.IsDirty = false;
+            return true;
         }
         catch (Exception e)
         {
             Console.WriteLine($"Error saving workspace: {e.Message}");
+            return false;
         }
     }
 
-    public void Load(string path)
+    public bool Load(string path)
     {
         if (path.IsBlank())
         {
             CreateNew();
-            return;
+            return false;
         }
 
         var rootSettingFolderPath =
@@ -83,12 +85,15 @@ data
         ResetSettings();
         Path = path;
         SetWorkingPaths();
+        var loaded = false;
         if (path.IsNotBlank())
             try
             {
                 var json = File.ReadAllText(Path);
-                Workspace = JsonSerializer.Deserialize<Workspace>(json)!;
+                Workspace = JsonSerializer.Deserialize<Workspace>(json)
+                    ?? throw new JsonException("Workspace is null.");
                 Workspace.IsDirty = false;
+                loaded = true;
             }
             catch (Exception e)
             {
@@ -96,6 +101,7 @@ data
             }
 
         EnsureWorkspacePopulated();
+        return loaded;
     }
 
 

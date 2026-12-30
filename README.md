@@ -37,6 +37,10 @@ webview.NavigateToString(KustoResultRenderer.RenderToHtml(result)); //render cha
 ```
 
 If you just want to get started playing around with KQL on your own file-based data you can use the supplied [LokqlDX](https://github.com/NeilMacMullen/kusto-loco/wiki/LokqlDX) cross-platform application. 
+On Windows, recently opened or saved workspaces appear in LokqlDX's taskbar jump list. Windows' recent-items setting must be enabled. If upgrading an existing installation, unpin and repin LokqlDX to update an older taskbar shortcut.
+
+Its query editor offers context-aware KQL completions using the current table schemas, while retaining completion for dot commands, file paths and `$` settings. Following a dot command such as `.appinsights`, registered command schemas provide typed table and column suggestions even before the command runs, including type-appropriate operators after a column; loaded tables retain their actual schemas. Accepting an operator such as `project` automatically offers the next relevant suggestions. Kusto's suggestions may include functions or operators that the local engine does not yet implement.
+
 <img width="1604" height="974" alt="image" src="https://github.com/user-attachments/assets/af0e7112-8355-4d6a-a333-aa35cc0ff86e" />
 
 
@@ -60,6 +64,8 @@ Kusto-Loco even comes with a Powershell module that allows you use KQL queries i
 
 The project is still in active development and APIs may change.  However, the core engine is stable and and is actively used in a production environment.  Some KQL operators and functions are not yet implemented. 
 
+Run `dotnet run --project samples/MissingFunctions` to list missing scalar functions, aggregates, and query operators. The query-operator report identifies syntax without a translator implementation; operators with a translator can still have unsupported forms or options.
+
 The `percentiles` and weighted percentile aggregates use exact nearest-rank selection. Their results can differ from the approximate `percentile` aggregate.
 
 Time-series support includes a limited `make-series` operator and the `series_add`, `series_subtract`,
@@ -68,6 +74,10 @@ Time-series support includes a limited `make-series` operator and the `series_ad
 so large datasets or ranges can consume substantial memory. Other `series_*` functions are not yet implemented.
 Non-finite series values serialize as strings; JSON round trips and some generic array operations can therefore lose
 their numeric identity.
+
+Variance, standard deviation, and covariance aggregates treat datetime and timespan inputs as 100-nanosecond ticks. Kusto compatibility for these temporal inputs has not been verified.
+
+The `hll`, `hll_if`, `hll_merge`, `tdigest`, `tdigest_merge`, `merge_tdigest`, and `passthrough` aggregates are not yet implemented.
 
 ## Credits and Contributors
 

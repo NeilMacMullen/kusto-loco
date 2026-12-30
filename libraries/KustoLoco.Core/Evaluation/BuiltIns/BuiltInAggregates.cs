@@ -389,6 +389,13 @@ internal static class BuiltInAggregates
                 new AggregateOverloadInfo(new MakeBagIfFunctionImpl(), ScalarTypes.Dynamic,
                     ScalarTypes.Dynamic,
                     ScalarTypes.Bool, ScalarTypes.Long)));
+
+        Aggregates.Add(Kusto.Language.Aggregates.AnyIf, Aggregates[Kusto.Language.Aggregates.TakeAnyIf]);
+        Aggregates.Add(Kusto.Language.Aggregates.ArgMax_Deprecated, Aggregates[Kusto.Language.Aggregates.ArgMax]);
+        Aggregates.Add(Kusto.Language.Aggregates.ArgMin_Deprecated, Aggregates[Kusto.Language.Aggregates.ArgMin]);
+        Aggregates.Add(Kusto.Language.Aggregates.Cnt, Aggregates[Kusto.Language.Aggregates.Count]);
+        LegacyCollectionAggregate.Register(Aggregates);
+        StatisticalAggregate.Register(Aggregates);
     }
 
     public static AggregateOverloadInfo GetOverload(FunctionSymbol symbol,
