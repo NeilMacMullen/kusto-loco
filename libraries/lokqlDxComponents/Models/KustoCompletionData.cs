@@ -6,7 +6,7 @@ using Kusto.Language.Editor;
 
 namespace lokqlDxComponents.Models;
 
-public class KustoCompletionData(CompletionItem item, IImage? image) : ICompletionData
+public class KustoCompletionData(CompletionItem item, IImage? image, Action retriggerCompletion) : ICompletionData
 {
     public string Text => item.MatchText;
     public object Content => item.DisplayText;
@@ -25,5 +25,7 @@ public class KustoCompletionData(CompletionItem item, IImage? image) : ICompleti
         var text = before + item.AfterText;
         textArea.Document.Replace(completionSegment, text);
         textArea.Caret.Offset = offset + before.Length;
+        if (item.Retrigger)
+            retriggerCompletion();
     }
 }

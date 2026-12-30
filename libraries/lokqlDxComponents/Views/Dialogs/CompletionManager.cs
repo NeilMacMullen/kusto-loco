@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Input;
+using Avalonia.Threading;
 using AvaloniaEdit;
 using Intellisense;
 using Kusto.Language.Editor;
@@ -15,6 +16,7 @@ public class CompletionManager : IDisposable
     private readonly IEditorCursorViewModel _editorHelper;
     private readonly ICompletionManagerServiceLocator _vm;
     private readonly CompletionWindowWrapper _completionWindow;
+    private bool _disposed;
 
     public CompletionManager(TextEditor editor,
         IEditorCursorViewModel editorHelper,
@@ -175,7 +177,21 @@ public class CompletionManager : IDisposable
             ShowKustoCompletions(e.Text[0]);
     }
 
-    private void ShowKustoCompletions(char key)
+    private void RetriggerKustoCompletions()
+    {
+        var document = _textEditor.Document;
+        var version = document.Version;
+        var caret = _textEditor.CaretOffset;
+        // Wait until the accepting key and the previous completion window have finished processing.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_disposed && _textEditor.Document == document && document.Version == version &&
+                _textEditor.CaretOffset == caret && !_completionWindow.IsOpen)
+                ShowKustoCompletions(' ', force: true);
+        });
+    }
+
+    private void ShowKustoCompletions(char key, bool force = false)
     {
         var document = _textEditor.Document;
         var caret = _textEditor.CaretOffset;
@@ -215,7 +231,7 @@ public class CompletionManager : IDisposable
         var position = context.Length + interpolatedLeft.Length;
         var service = new KustoCodeService(_vm.GetCompletionCode(context + interpolatedLeft + interpolatedRight));
         CompletionInfo result;
-        if (service.ShouldAutoComplete(position, key))
+        if (force || service.ShouldAutoComplete(position, key))
             result = service.GetCompletionItems(position);
         else
         {
@@ -252,7 +268,7 @@ public class CompletionManager : IDisposable
                 CompletionKind.BuiltInFunction or CompletionKind.AggregateFunction or
                     CompletionKind.LocalFunction or CompletionKind.DatabaseFunction => IntellisenseHint.Function,
                 _ => IntellisenseHint.None
-            }))).ToArray();
+            }), RetriggerKustoCompletions)).ToArray();
         _completionWindow.ShowCompletions(new ShowCompletionOptions
         {
             Completions = items,
@@ -274,6 +290,7 @@ public class CompletionManager : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         _textEditor.TextArea.Caret.PositionChanged -= Caret_PositionChanged;
         _completionWindow.Close();
     }

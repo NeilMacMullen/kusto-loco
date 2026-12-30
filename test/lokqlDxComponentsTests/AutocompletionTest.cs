@@ -12,6 +12,28 @@ namespace lokqlDxComponentsTests;
 public class AutocompletionTest
 {
     [AvaloniaTheory]
+    [InlineData(PhysicalKey.Enter)]
+    [InlineData(PhysicalKey.Tab)]
+    public async Task KustoCompletion_AcceptingProjectImmediatelySuggestsColumns(PhysicalKey acceptKey)
+    {
+        var f = new AutocompletionTestFixture();
+        f.ResourceProvider.QueryContext.AddTable(TableBuilder.CreateEmpty("Traffic", 0)
+            .WithColumn<string>("ClientAddress", []));
+
+        await f.Editor.TextArea.Type("Traffic | project");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("project"));
+        await f.Editor.TextArea.Press(acceptKey);
+
+        f.Editor.Text.Should().Be("Traffic | project ");
+        await f.CompletionWindow.ShouldEventuallySatisfy(c =>
+            c.GetCurrentCompletionListEntries().Select(x => x.Text).Should().Contain("ClientAddress"));
+        await f.Editor.TextArea.Press(PhysicalKey.Enter);
+        f.Editor.Text.Should().Be("Traffic | project ClientAddress");
+        f.CompletionWindow.IsOpen.Should().BeFalse();
+    }
+
+    [AvaloniaTheory]
     [InlineData("")]
     [InlineData("\r\n\r\nprint 'another query'")]
     public async Task KustoCompletion_AfterSummarizeBy_PlacesCaretAtInsertedText(string suffix)
