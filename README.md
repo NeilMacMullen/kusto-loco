@@ -68,10 +68,11 @@ Run `dotnet run --project samples/MissingFunctions` to list missing scalar funct
 
 The `percentiles` and weighted percentile aggregates use exact nearest-rank selection. Their results can differ from the approximate `percentile` aggregate.
 
-Time-series support includes a limited `make-series` operator and the `series_add`, `series_subtract`,
-`series_multiply`, `series_divide`, `series_fill_forward`, `series_fill_backward`, `series_fill_const` and
-`series_fill_linear` functions. `make-series` currently requires explicit range bounds and materializes its input,
-so large datasets or ranges can consume substantial memory. Other `series_*` functions are not yet implemented.
+Time-series support includes a limited `make-series` operator, series arithmetic, comparisons, element-wise
+mathematical functions, fill functions, `series_dot_product`, `series_magnitude`, `series_sum`,
+`series_pearson_correlation` and `series_stats_dynamic`. `make-series` currently requires explicit range bounds and
+materializes its input, so large datasets or ranges can consume substantial memory. More advanced `series_*`
+functions, including decomposition, forecasting, filters, fitting and period detection, are not yet implemented.
 Non-finite series values serialize as strings; JSON round trips and some generic array operations can therefore lose
 their numeric identity.
 
