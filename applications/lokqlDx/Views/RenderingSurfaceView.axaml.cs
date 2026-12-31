@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using LokqlDx.ViewModels;
+using TreeDataGridControl = TreeDataGrid.Controls.A.TreeDataGrid;
 
 #pragma warning disable VSTHRD100
 
@@ -9,7 +10,7 @@ namespace LokqlDx.Views;
 
 public partial class RenderingSurfaceView : UserControl, IDisposable
 {
-    private TreeDataGrid? _dataGrid;
+    private TreeDataGridControl? _dataGrid;
     
     public RenderingSurfaceView()
     {
@@ -23,7 +24,7 @@ public partial class RenderingSurfaceView : UserControl, IDisposable
     private void InitializeComponent()
     {
         AvaloniaXamlLoader.Load(this);
-        _dataGrid = this.FindControl<TreeDataGrid>("DataGrid");
+        _dataGrid = this.FindControl<TreeDataGridControl>("DataGrid");
         if (_dataGrid != null)
         {
             _dataGrid.KeyDown += DataGrid_KeyDown;

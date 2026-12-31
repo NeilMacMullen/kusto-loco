@@ -1,6 +1,5 @@
 ﻿using System.Text;
 using Avalonia.Controls;
-using Avalonia.Controls.Models.TreeDataGrid;
 using Avalonia.Controls.Selection;
 using AvaloniaEdit.Document;
 using Clowd.Clipboard;
@@ -13,6 +12,9 @@ using KustoLoco.FileFormats;
 using Lokql.Engine.Commands;
 using LokqlDx.Views;
 using NotNullStrings;
+using TreeDataGrid.Controls.A;
+using TreeDataGrid.Controls.A.Models.TreeDataGrid;
+using TreeDataGrid.Controls.A.Selection;
 
 namespace LokqlDx.ViewModels;
 
@@ -35,7 +37,7 @@ public partial class RenderingSurfaceViewModel : ObservableObject, IResultRender
 
     [ObservableProperty] private bool _showData = true;
     [ObservableProperty] private bool _showDataGridSizeWarning;
-    [ObservableProperty] private ITreeDataGridSource<Row> _treeSource = new MyFlatTreeDataGridSource<Row>([], []);
+    [ObservableProperty] private ITreeDataGridSource<Row> _treeSource = new FlatTreeDataGridSource<Row>([]);
 
     public RenderingSurfaceViewModel(string name, KustoSettingsProvider kustoSettings,
         DisplayPreferencesViewModel displayPreferences, IKustoConsole console)
@@ -76,7 +78,7 @@ public partial class RenderingSurfaceViewModel : ObservableObject, IResultRender
     {
         if (OperatingSystem.IsWindows())
         {
-            var source = TreeSource as MyFlatTreeDataGridSource<Row>;
+            var source = TreeSource as FlatTreeDataGridSource<Row>;
             var cellSelection = source!.CellSelection;
             if (cellSelection is null) return;
 
@@ -183,8 +185,9 @@ public partial class RenderingSurfaceViewModel : ObservableObject, IResultRender
         if (result.Error.IsNotBlank())
         {
             var errorRows = new[] { new Row([result.Error]) };
-            var columnList = new ColumnList<Row> { new TextColumn<Row, object?>("Error", r => r[0]) };
-            TreeSource = new MyFlatTreeDataGridSource<Row>(errorRows, columnList);
+            var source = new FlatTreeDataGridSource<Row>(errorRows);
+            source.Columns.Add(new TextColumn<Row, object?>("Error", r => r[0]));
+            TreeSource = source;
             return;
         }
 
@@ -204,12 +207,11 @@ public partial class RenderingSurfaceViewModel : ObservableObject, IResultRender
                 .Select(CreateRow)
                 .ToArray();
 
-            var columnList = new ColumnList<Row>();
-            columnList.AddRange(
+            var source = new FlatTreeDataGridSource<Row>(rows);
+            source.Columns.AddRange(
                 result.ColumnDefinitions()
                     .Select(col => new TextColumn<Row, object?>(col.Name, r => r[col.Index]))
             );
-            var source = new MyFlatTreeDataGridSource<Row>(rows, columnList);
             source.Selection = new TreeDataGridCellSelectionModel<Row>(source) { SingleSelect = false };
             TreeSource = source;
         });

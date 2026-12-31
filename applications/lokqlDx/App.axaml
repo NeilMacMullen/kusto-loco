@@ -13,7 +13,7 @@
         <labs:ControlThemes />
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
         <StyleInclude
-            Source="avares://Avalonia.Controls.TreeDataGrid/Themes/Fluent.axaml" />
+            Source="avares://TreeDataGrid.A/Themes/Fluent.axaml" />
         <StyleInclude Source="avares://lokqlDx/Styles/ButtonGlyphStyle.axaml" />
         <DockFluentTheme />
     </Application.Styles>

@@ -1,10 +1,11 @@
 ﻿using System.Collections.ObjectModel;
 using Avalonia.Controls;
-using Avalonia.Controls.Models.TreeDataGrid;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lokql.Engine;
 using NotNullStrings;
+using TreeDataGrid.Controls.A;
+using TreeDataGrid.Controls.A.Models.TreeDataGrid;
 
 namespace LokqlDx.ViewModels;
 
@@ -14,7 +15,7 @@ public partial class SchemaViewModel : LokqlTool
     private ObservableCollection<Schema> _schema = [];
     private SchemaLine[] _schemaLine = [];
 
-    [ObservableProperty] private HierarchicalTreeDataGridSource<Schema> _schemaSource = new([]);
+    [ObservableProperty] private HierarchicalTreeDataGridSource<Schema> _schemaSource = CreateSchemaSource([], false);
 
     [ObservableProperty] private bool _showCommands;
 
@@ -51,47 +52,22 @@ public partial class SchemaViewModel : LokqlTool
 
         _schema = new ObservableCollection<Schema>(s);
 
-        var cols = new ColumnList<Schema>();
-        if (ShowCommands)
-            cols.Add(new TextColumn<Schema, string>("Command", x => x.Command));
-
-        cols.AddRange(new ColumnList<Schema>
-        {
-            new HierarchicalExpanderColumn<Schema>(
-                new TextColumn<Schema, string>("Table", x => x.TableName),
-                x => x.Children),
-            new TextColumn<Schema, string>("Column", x => x.ColumnName),
-            new TextColumn<Schema, string>("Type", x => x.Type)
-        });
-
-        SchemaSource =
-            ShowCommands
-                ? new HierarchicalTreeDataGridSource<Schema>(_schema)
-                {
-                    Columns =
-                    {
-                        new TextColumn<Schema, string>("Command", x => x.Command),
-                        new HierarchicalExpanderColumn<Schema>(
-                            new TextColumn<Schema, string>("Table", x => x.TableName),
-                            x => x.Children),
-                        new TextColumn<Schema, string>("Column", x => x.ColumnName),
-                        new TextColumn<Schema, string>("Type", x => x.Type)
-                    }
-                }
-                : new HierarchicalTreeDataGridSource<Schema>(_schema)
-                {
-                    Columns =
-                    {
-                        new HierarchicalExpanderColumn<Schema>(
-                            new TextColumn<Schema, string>("Table", x => x.TableName),
-                            x => x.Children),
-                        new TextColumn<Schema, string>("Column", x => x.ColumnName),
-                        new TextColumn<Schema, string>("Type", x => x.Type)
-                    }
-                };
-
-
+        SchemaSource = CreateSchemaSource(_schema, ShowCommands);
         ExpandAllNodes();
+    }
+
+    private static HierarchicalTreeDataGridSource<Schema> CreateSchemaSource(
+        IEnumerable<Schema> schema, bool showCommands)
+    {
+        var source = new HierarchicalTreeDataGridSource<Schema>(schema);
+        if (showCommands)
+            source.Columns.Add(new TextColumn<Schema, string>("Command", x => x.Command));
+        source.Columns.Add(new HierarchicalExpanderColumn<Schema>(
+            new TextColumn<Schema, string>("Table", x => x.TableName),
+            x => x.Children));
+        source.Columns.Add(new TextColumn<Schema, string>("Column", x => x.ColumnName));
+        source.Columns.Add(new TextColumn<Schema, string>("Type", x => x.Type));
+        return source;
     }
 
     private bool ApplyFilter(SchemaLine arg)
