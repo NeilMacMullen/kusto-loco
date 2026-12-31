@@ -69,6 +69,8 @@ Kusto-Loco even comes with a Powershell module that allows you use KQL queries i
 
 The project is still in active development and APIs may change.  However, the core engine is stable and and is actively used in a production environment.  Some KQL operators and functions are not yet implemented. 
 
+The multi-targeted libraries support .NET 9, .NET 10 and .NET 11. Building the solution requires the .NET 11 SDK; the applications and samples currently target .NET 10, and the tests run on .NET 10 and .NET 11.
+
 Run `dotnet run --project samples/MissingFunctions` to list missing scalar functions, aggregates, and query operators. The query-operator report identifies syntax without a translator implementation; operators with a translator can still have unsupported forms or options.
 
 The `percentiles` and weighted percentile aggregates use exact nearest-rank selection. Their results can differ from the approximate `percentile` aggregate.
