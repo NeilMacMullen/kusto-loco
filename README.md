@@ -53,6 +53,8 @@ Its query editor offers context-aware KQL completions using the current table sc
 
 Kusto-Loco even comes with a Powershell module that allows you use KQL queries in a  Powershell pipeline.
 
+The applications target .NET 11. Framework-dependent builds require the .NET 11 runtime; the PowerShell module requires a PowerShell host running on .NET 11 or later.
+
 ![image](https://github.com/NeilMacMullen/kusto-loco/assets/9131337/2522d3f0-9b57-4009-a270-8f6fc13d91a1)
 
 ## Quick Starts

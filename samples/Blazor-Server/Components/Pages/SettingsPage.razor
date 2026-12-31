@@ -200,14 +200,21 @@
 
     private async Task OpenAIKeyLink()
     {
-        if (AIType == "OpenAI")
+        try
         {
-            await JSRuntime.InvokeVoidAsync("open", "https://platform.openai.com/account/api-keys", "_blank");
+            if (AIType == "OpenAI")
+            {
+                await JSRuntime.InvokeVoidAsync("open", "https://platform.openai.com/account/api-keys", "_blank");
+            }
+            else // "Azure OpenAI"
+            {
+                await JSRuntime.InvokeVoidAsync("open",
+                    "https://learn.microsoft.com/en-us/azure/ai-services/openai/how-to/create-resource?pivots=web-portal", "_blank");
+            }
         }
-        else // "Azure OpenAI"
+        catch (JSException ex)
         {
-            await JSRuntime.InvokeVoidAsync("open",
-                "https://learn.microsoft.com/en-us/azure/ai-services/openai/how-to/create-resource?pivots=web-portal", "_blank");
+            Message = $"Unable to open the API key page: {ex.Message}";
         }
     }
 
