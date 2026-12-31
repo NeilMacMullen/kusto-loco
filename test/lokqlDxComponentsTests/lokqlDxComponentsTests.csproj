@@ -26,6 +26,7 @@
         <PackageReference Include="AwesomeAssertions" />
         <PackageReference Include="Jab" />
         <PackageReference Include="Moq" />
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
             <!-- Override transitive dependency to fix security vulnerability -->
             <PackageReference Include="Magick.NET-Q16-AnyCPU" />
         </ItemGroup>
