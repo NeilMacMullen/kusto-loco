@@ -174,28 +174,13 @@ public static class ScottPlotKustoResultRenderer
         }
 
 
-        if (accessor.Kind() == ResultChartAccessor.ChartKind.Column && result.ColumnCount >= 2)
+        if (accessor.Kind() is ResultChartAccessor.ChartKind.Column or ResultChartAccessor.ChartKind.Bar
+            && result.ColumnCount >= 2)
         {
-            StandardAxisAssignment(settings, accessor, StandardAxisPreferences, 0, 1, 2,true);
-            var acc = accessor.CreateAccumulatorForStacking();
-            var barWidth = accessor.GetSuggestedBarWidth();
-            var bars = accessor.CalculateSeries()
-                .Select(ser => CreateBars(plot, acc, ser, false, barWidth,ri))
-                .ToArray();
-
-            FixupAxisTicks(plot, accessor, false);
-        }
-
-        if (accessor.Kind() == ResultChartAccessor.ChartKind.Bar && result.ColumnCount >= 2)
-        {
-            StandardAxisAssignment(settings, accessor, StandardAxisPreferences, 0, 1, 2,true);
-            var acc = accessor.CreateAccumulatorForStacking();
-            var barWidth = accessor.GetSuggestedBarWidth();
-            var bars = accessor.CalculateSeries()
-                .Select(ser => CreateBars(plot, acc, ser, true, barWidth,ri))
-                .ToArray();
-
-            FixupAxisTicks(plot, accessor, true);
+            StandardAxisAssignment(settings, accessor, StandardAxisPreferences, 0, 1, 2, true);
+            var horizontal = accessor.Kind() == ResultChartAccessor.ChartKind.Bar;
+            CreateBars(plot, result, accessor, horizontal, ri);
+            FixupAxisTicks(plot, accessor, horizontal);
         }
 
         if (accessor.Kind() == ResultChartAccessor.ChartKind.Ladder && result.ColumnCount >= 2)
@@ -348,23 +333,39 @@ public static class ScottPlotKustoResultRenderer
     }
 
 
-    private static BarPlot CreateBars(Plot plot, Dictionary<double, double> acc,
-        ResultChartAccessor.ChartSeries series, bool makeHorizontal, double barWidth,RenderInfoBuilder ri)
+    private static void CreateBars(Plot plot, KustoQueryResult result, ResultChartAccessor accessor,
+        bool makeHorizontal, RenderInfoBuilder ri)
     {
-        var bars = series.X.Zip(series.Y, series.Color)
-            .Select(tuple =>
-            {
-                var x = tuple.First;
-                var y = tuple.Second;
-                var color = tuple.Third;
-                var valBase = acc.GetValueOrDefault(x!, 0.0);
-                var top = valBase + y;
+        var unstacked = result.Visualization.PropertyOr("kind", "")
+            .Equals("unstacked", StringComparison.OrdinalIgnoreCase);
+        var allSeries = accessor.CalculateSeries();
+        // Two-column charts infer a series per category for coloring only.
+        var groupSize = unstacked && result.ColumnCount > 2 && allSeries.Count > 1 ? allSeries.Count : 1;
+        var groupWidth = accessor.GetSuggestedBarWidth();
+        if (groupSize > 1 && accessor.XisNominal)
+            groupWidth *= 0.9;
+        var barWidth = groupWidth / groupSize;
+        var halfWidth = groupSize > 1 ? barWidth / 2 : 0.5;
+        var acc = unstacked ? [] : accessor.CreateAccumulatorForStacking();
 
-                acc[x] = top;
+        // The category axis need not include zero, which is in 1899 for dates.
+        if (makeHorizontal && groupSize > 1 && allSeries.First().X is [var firstCategory, ..])
+            ri.StartYAt(firstCategory);
+
+        foreach (var series in allSeries)
+        {
+            var offset = groupSize > 1 ? (series.Index - (groupSize - 1) / 2.0) * barWidth : 0;
+            var bars = new List<Bar>(series.X.Length);
+            foreach (var (x, y, color) in series.X.Zip(series.Y, series.Color))
+            {
+                var valBase = acc.GetValueOrDefault(x);
+                var top = valBase + y;
+                if (!unstacked)
+                    acc[x] = top;
 
                 var bar = new Bar
                 {
-                    Position = x,
+                    Position = x + offset,
                     ValueBase = valBase,
                     Value = top,
                     FillColor = plot.Add.Palette.GetColor(color),
@@ -373,18 +374,18 @@ public static class ScottPlotKustoResultRenderer
                 if (barWidth > 0)
                     bar.Size = barWidth;
 
-                return bar;
-            }).ToArray();
-        var b = plot.Add.Bars(bars);
+                bars.Add(bar);
+            }
 
-        ri.HandleY(
-            makeHorizontal
-            ? bars.SelectMany(bar => new [] {bar.Position+0.5,bar.Position-0.5}).ToArray()
-            : acc.Values.ToArray()
-            );
-        b.LegendText = series.Legend;
-        b.Horizontal = makeHorizontal;
-        return b;
+            if (makeHorizontal)
+                ri.HandleY(bars.SelectMany(bar => new[] { bar.Position + halfWidth, bar.Position - halfWidth }).ToArray());
+            else
+                ri.HandleY(unstacked ? series.Y : acc.Values.ToArray());
+
+            var b = plot.Add.Bars(bars);
+            b.LegendText = series.Legend;
+            b.Horizontal = makeHorizontal;
+        }
     }
 
     private static BarPlot CreateRangeBars(Plot plot,
