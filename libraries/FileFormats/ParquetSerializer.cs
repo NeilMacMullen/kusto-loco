@@ -1,4 +1,5 @@
-﻿using KustoLoco.Core;
+﻿using System.Text.Json.Nodes;
+using KustoLoco.Core;
 using KustoLoco.Core.Console;
 using KustoLoco.Core.DataSource;
 using KustoLoco.Core.DataSource.Columns;
@@ -109,7 +110,7 @@ public class ParquetSerializer : ITableSerializer
             return TableLoadResult.Success(InMemoryTableSource.Empty);
 
         var fields = fileReader.Schema.GetDataFields();
-        var columnBuilders = new BaseColumnBuilder[fields.Length];
+        var columnBuilders = new BaseColumnBuilder?[fields.Length];
         var totalRows = 0;
 
         for (var rowGroupIndex = 0; rowGroupIndex < fileReader.RowGroupCount; rowGroupIndex++)
@@ -120,23 +121,41 @@ public class ParquetSerializer : ITableSerializer
             for (var columnIndex = 0; columnIndex < fields.Length; columnIndex++)
             {
                 var field = fields[columnIndex];
-                var customMetadata = rowGroup.GetCustomMetadata(field);
-                var isTaggedTimeSpan = customMetadata.TryGetValue(KustoTypeMetadataKey, out var typeName)
-                    && typeName == TimeSpanMicrosecondsMetadataValue;
-                var isLegacyTimeSpan = field is TimeDataField;
+                if (rowGroupIndex > 0 && columnBuilders[columnIndex] is null)
+                    continue;
 
-                if (rowGroupIndex == 0)
+                try
                 {
-                    var columnType = isTaggedTimeSpan || isLegacyTimeSpan
-                        ? typeof(TimeSpan)
-                        : ClrTypeFor(field);
-                    columnBuilders[columnIndex] = ColumnHelpers.CreateBuilder(columnType, field.Name);
-                }
+                    if (field.MaxRepetitionLevel > 0)
+                        throw new NotSupportedException("Repeated Parquet fields are not supported.");
 
-                var values = await ReadColumnAsync(rowGroup, field, rowCount);
-                var builder = columnBuilders[columnIndex];
-                foreach (var value in values)
-                    builder.Add(ConvertValue(value, field, isTaggedTimeSpan));
+                    var customMetadata = rowGroup.GetCustomMetadata(field);
+                    var isTaggedTimeSpan = customMetadata.TryGetValue(KustoTypeMetadataKey, out var typeName)
+                        && typeName == TimeSpanMicrosecondsMetadataValue;
+
+                    var builder = columnBuilders[columnIndex];
+                    if (builder is null)
+                    {
+                        var columnType = ClrTypeFor(field);
+                        if (isTaggedTimeSpan || field is TimeDataField)
+                            columnType = typeof(TimeSpan);
+                        else if (columnType == typeof(ReadOnlyMemory<byte>))
+                            columnType = typeof(JsonNode);
+                        builder = ColumnHelpers.CreateBuilder(columnType, field.Name);
+                        columnBuilders[columnIndex] = builder;
+                    }
+
+                    var values = await ReadColumnAsync(rowGroup, field, rowCount);
+                    foreach (var value in values)
+                        builder.Add(ConvertValue(value, field, isTaggedTimeSpan));
+                }
+                catch (Exception ex) when (ex is NotSupportedException or NotImplementedException
+                    or InvalidDataException or InvalidCastException or FormatException or OverflowException
+                    or ArgumentException)
+                {
+                    columnBuilders[columnIndex] = null;
+                    _console.Warn($"Skipping Parquet column '{field.Path}' ({field.ClrType}): {ex.Message}");
+                }
             }
 
             totalRows += rowCount;
@@ -144,7 +163,8 @@ public class ParquetSerializer : ITableSerializer
 
         var tableBuilder = TableBuilder.CreateEmpty(tableName, totalRows);
         foreach (var builder in columnBuilders)
-            tableBuilder = tableBuilder.WithColumn(builder.Name, builder.ToColumn());
+            if (builder is not null)
+                tableBuilder = tableBuilder.WithColumn(builder.Name, builder.ToColumn());
 
         _console.CompleteProgress("");
         return TableLoadResult.Success(tableBuilder.ToTableSource());
@@ -216,6 +236,8 @@ public class ParquetSerializer : ITableSerializer
         if (type == typeof(uint)) return await ReadColumnAsync<uint>(rowGroup, field, rowCount);
         if (type == typeof(ulong)) return await ReadColumnAsync<ulong>(rowGroup, field, rowCount);
         if (type == typeof(float)) return await ReadColumnAsync<float>(rowGroup, field, rowCount);
+        if (type == typeof(ReadOnlyMemory<byte>))
+            return await ReadColumnAsync<ReadOnlyMemory<byte>>(rowGroup, field, rowCount);
 
         throw new NotSupportedException($"Parquet column type {type} is not supported.");
     }
@@ -235,6 +257,14 @@ public class ParquetSerializer : ITableSerializer
     {
         if (value is null)
             return null;
+
+        if (value is ReadOnlyMemory<byte> bytes)
+        {
+            var array = new JsonArray();
+            foreach (var item in bytes.Span)
+                array.Add(item);
+            return array;
+        }
 
         if (isTaggedTimeSpan)
             return TimeSpan.FromTicks(checked(Convert.ToInt64(value) * 10));
