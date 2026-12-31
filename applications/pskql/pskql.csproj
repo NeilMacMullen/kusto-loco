@@ -11,9 +11,10 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
-  
+
     <PackageReference Include="Microsoft.PowerShell.SDK" />
     <PackageReference Include="System.Security.Cryptography.Xml" />
+    <PackageReference Include="System.Net.Http.WinHttpHandler" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\libraries\KustoLoco.Core\KustoLoco.Core.csproj" />

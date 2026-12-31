@@ -12,6 +12,7 @@
         <PackageReference Include="Avalonia.Skia" />
         <PackageReference Include="Jab" />
         <PackageReference Include="NotNullStrings" />
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
         <PackageReference Include="Svg.Controls.Avalonia" />
             <!-- Override transitive dependency to fix security vulnerability -->
             <PackageReference Include="Magick.NET-Q16-AnyCPU" />

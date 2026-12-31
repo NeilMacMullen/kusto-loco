@@ -18,6 +18,7 @@
     <PackageReference Include="ShapeCrawler" />
     <PackageReference Include="Spectre.Console" />
     <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   
   </ItemGroup>
 
