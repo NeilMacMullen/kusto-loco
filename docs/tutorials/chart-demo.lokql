@@ -106,7 +106,7 @@
     },
     {
       "Name": "column-side-by-side",
-      "Text": "\r\nlet r = range x from -4 to 4 step 0.5;\r\nlet sins = r \r\n| extend s = sin(x),series=\u0022sine\u0022;\r\nlet coss = r \r\n| extend s = sin(x)*sin(x),series=\u0022sine^2\u0022;\r\nsins \r\n| union coss\r\n| extend s =s*s\r\n| render columnchart with (kind=unstacked)\r\n",
+      "Text": "\r\nlet r = range x from -4 to 4 step 0.1;\r\nlet sins = r \r\n| extend s = sin(x),series=\u0022sine\u0022;\r\nlet coss = r \r\n| extend s = sin(x)*sin(x),series=\u0022sine^2\u0022;\r\nsins \r\n| union coss\r\n| render columnchart with (kind=unstacked)\r\n",
       "PreQueryText": "",
       "IsHidden": false
     }
