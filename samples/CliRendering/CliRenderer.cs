@@ -7,7 +7,6 @@ using NotNullStrings;
 using ScottPlot;
 using Spectre.Console;
 using System.Diagnostics;
-using NetTopologySuite.Triangulate;
 
 namespace CliRendering;
 
