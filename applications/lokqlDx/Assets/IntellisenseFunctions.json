@@ -575,6 +575,26 @@
         "Syntax": "ipv4_compare(*Ipv4Address1*, *Ipv4Address2* [, *PrefixLength*])"
     },
     {
+        "Name": "ipv6_is_in_range",
+        "Description": "Checks if an IPv6 string address is in IPv6-prefix notation range.",
+        "Syntax": "ipv6_is_in_range(*Ipv6Address*, *Ipv6Range*)"
+    },
+    {
+        "Name": "ipv6_is_in_any_range",
+        "Description": "Checks if an IPv6 string address is in any of the given IPv6-prefix notation ranges.",
+        "Syntax": "ipv6_is_in_any_range(*Ipv6Address*, *Ipv6Ranges*)"
+    },
+    {
+        "Name": "ipv6_is_match",
+        "Description": "Checks if IPv6 string address matches an IPv6 or IPv6-prefix notation string.",
+        "Syntax": "ipv6_is_match(*Ipv6Address*, *Ipv6Pattern* [, *PrefixLength*])"
+    },
+    {
+        "Name": "ipv6_compare",
+        "Description": "Compares two IPv6 or IPv6-prefix notation strings.",
+        "Syntax": "ipv6_compare(*Ipv6Address1*, *Ipv6Address2* [, *PrefixLength*])"
+    },
+    {
         "Name": "ipv4_lookup",
         "Description": "Performs a lookup of an IPv4 address against a table of IPv4 addresses or ranges.",
         "Syntax": "ipv4_lookup(*Source*, *Ipv4Address*, *IpRangeColumnName* [, *ReturnUnmatched*])"

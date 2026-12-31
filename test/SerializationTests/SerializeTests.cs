@@ -5,6 +5,8 @@ using KustoLoco.Core.Settings;
 using KustoLoco.FileFormats;
 using System;
 using System.Text;
+using Parquet;
+using Parquet.Schema;
 
 namespace SerializationTests;
 
@@ -110,6 +112,19 @@ public class SerializeTests
     {
         var result = await Query("let X = datetime(1 dec 2025) - datetime(1 jan 1970);toscalar(X)");
         var dto = await _kustoResultSerializer.Serialize(result);
+        var bytes = Convert.FromBase64String(dto.ResultStream);
+        using var stream = new MemoryStream(bytes);
+        stream.Position = 0;
+        await using var reader = await ParquetReader.CreateAsync(stream);
+        var field = reader.Schema.GetDataFields()[0];
+        field.ClrType.Should().Be(typeof(long));
+        field.Should().NotBeOfType<TimeDataField>();
+        using var rowGroup = reader.OpenRowGroupReader(0);
+        var rawValue = new long?[1];
+        await rowGroup.ReadAsync(field, rawValue.AsMemory());
+        var originalSpan = (TimeSpan)result.Get(0, 0)!;
+        rawValue[0].Should().Be(originalSpan.Ticks / 10);
+
         var roundTripped = await _kustoResultSerializer.Deserialize(dto);
         CheckResultEquivalency(roundTripped, result);
     }

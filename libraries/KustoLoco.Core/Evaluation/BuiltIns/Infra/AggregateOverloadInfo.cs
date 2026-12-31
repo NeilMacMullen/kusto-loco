@@ -21,5 +21,14 @@ internal sealed class AggregateOverloadInfo : OverloadInfoBase
         AggregateImpl = aggregateImpl;
     }
 
+    public AggregateOverloadInfo(IAggregateImpl aggregateImpl, TypeSymbol returnType, int numParametersToMatch,
+        bool preserveRemainingArguments, params TypeSymbol[] parameterTypes)
+        : base(returnType, numParametersToMatch, parameterTypes)
+    {
+        AggregateImpl = aggregateImpl;
+        PreserveRemainingArguments = preserveRemainingArguments;
+    }
+
     public IAggregateImpl AggregateImpl { get; }
+    public bool PreserveRemainingArguments { get; }
 }

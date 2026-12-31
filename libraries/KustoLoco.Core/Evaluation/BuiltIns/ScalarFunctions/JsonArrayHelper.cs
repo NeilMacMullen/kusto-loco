@@ -96,6 +96,43 @@ internal static class JsonArrayHelper
         return new JsonArray(rotated);
     }
 
+    internal static JsonNode? DefaultShiftValue(JsonArray array) =>
+        array.FirstOrDefault() is JsonValue firstValue && firstValue.TryGetValue<string>(out _)
+            ? JsonValue.Create(string.Empty)
+            : null;
+
+    internal static JsonArray Shift(JsonArray array, long shift, object? defaultValue, bool shiftLeft)
+    {
+        var count = array.Count;
+        var shifted = new JsonNode?[count];
+        var movesLeft = shiftLeft == (shift >= 0);
+
+        if (shift >= count || shift <= -(long)count)
+        {
+            for (var i = 0; i < count; i++)
+                shifted[i] = CloneDefaultValue(defaultValue);
+            return new JsonArray(shifted);
+        }
+
+        var offset = (int)(shift < 0 ? -shift : shift);
+        for (var i = 0; i < count; i++)
+        {
+            var sourceIndex = movesLeft ? i + offset : i - offset;
+            shifted[i] = sourceIndex < 0 || sourceIndex >= count
+                ? CloneDefaultValue(defaultValue)
+                : array[sourceIndex]?.DeepClone();
+        }
+
+        return new JsonArray(shifted);
+    }
+
+    private static JsonNode? CloneDefaultValue(object? value) => value switch
+    {
+        null => null,
+        JsonNode node => node.DeepClone(),
+        _ => JsonValue.Create(value)
+    };
+
     /// <summary>
     ///     Sorts the items in the <see cref="JsonArray" /> in ascending or descending order.
     /// </summary>

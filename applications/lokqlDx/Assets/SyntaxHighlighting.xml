@@ -254,6 +254,10 @@
 			<Word>format_ipv4</Word>
 			<Word>format_ipv4_mask</Word>
 			<Word>ipv4_netmask_suffix</Word>
+			<Word>ipv6_is_in_range</Word>
+			<Word>ipv6_is_in_any_range</Word>
+			<Word>ipv6_is_match</Word>
+			<Word>ipv6_compare</Word>
 			<Word>parse_ipv4_mask</Word>
 			<Word>ipv4_range_to_cidr_list</Word>
 			<Word>has_ipv4</Word>

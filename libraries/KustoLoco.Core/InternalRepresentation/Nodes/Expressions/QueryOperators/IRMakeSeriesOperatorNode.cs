@@ -8,14 +8,13 @@ using Kusto.Language.Symbols;
 namespace KustoLoco.Core.InternalRepresentation.Nodes.Expressions.QueryOperators;
 
 // make-series Aggregations [default=..] on Axis from From to To step Step by ByColumns: groups rows by ByColumns,
-// bins the Axis into [From, To) buckets of width Step, aggregates within each bucket, gap-fills empty buckets with the
+// bins the Axis at width Step, aggregates within each bucket, gap-fills empty buckets with the
 // per-aggregate default, and returns one row per group whose Axis and aggregate columns are dynamic-array series.
 internal class IRMakeSeriesOperatorNode : IRQueryOperatorNode
 {
     public IRMakeSeriesOperatorNode(
         List<IRExpressionNode> aggregations,
-        List<object?> defaults,
-        List<bool> defaultProvided,
+        List<IRExpressionNode?> defaults,
         IRExpressionNode axis,
         IRExpressionNode from,
         IRExpressionNode to,
@@ -27,7 +26,6 @@ internal class IRMakeSeriesOperatorNode : IRQueryOperatorNode
     {
         Aggregations = aggregations ?? throw new ArgumentNullException(nameof(aggregations));
         Defaults = defaults ?? throw new ArgumentNullException(nameof(defaults));
-        DefaultProvided = defaultProvided ?? throw new ArgumentNullException(nameof(defaultProvided));
         StopInclusive = stopInclusive;
         Axis = axis ?? throw new ArgumentNullException(nameof(axis));
         From = from ?? throw new ArgumentNullException(nameof(from));
@@ -37,6 +35,8 @@ internal class IRMakeSeriesOperatorNode : IRQueryOperatorNode
 
         _children = new List<IRNode>();
         _children.AddRange(aggregations);
+        foreach (var defaultExpression in defaults)
+            if (defaultExpression != null) _children.Add(defaultExpression);
         _children.Add(axis);
         _children.Add(from);
         _children.Add(to);
@@ -47,18 +47,15 @@ internal class IRMakeSeriesOperatorNode : IRQueryOperatorNode
     private readonly List<IRNode> _children;
 
     public List<IRExpressionNode> Aggregations { get; }
-    public List<object?> Defaults { get; }
-    // Whether a 'default=' clause was written for each aggregate. Distinguishes "no default" (ADX fills gaps with a
-    // typed 0) from an explicit 'default=<null>' (fills with null, e.g. for the series_fill_* interpolation functions).
-    public List<bool> DefaultProvided { get; }
+    // A null node means no default clause; a present expression can itself evaluate to null.
+    public List<IRExpressionNode?> Defaults { get; }
     public IRExpressionNode Axis { get; }
     public IRExpressionNode From { get; }
     public IRExpressionNode To { get; }
     public IRExpressionNode Step { get; }
     public List<IRExpressionNode> ByColumns { get; }
-    // The alternate 'in range(start, stop, step)' syntax has an INCLUSIVE stop (unlike 'from .. to ..' where 'to' is
-    // non-inclusive), so the last axis point can equal stop. (range() also bins with bin() rather than bin_at(); for the
-    // usual step-aligned start the two coincide.)
+    // The alternate syntax bins with bin() and includes the bin containing stop; the main syntax uses bin_at()
+    // and emits axis points strictly below 'to'.
     public bool StopInclusive { get; }
 
     public override int ChildCount => _children.Count;

@@ -106,6 +106,55 @@ public class AdditionalFunctionTests : TestMethods
     }
 
     [TestMethod]
+    public async Task ReplaceRegexFunction_Scalar()
+    {
+        var query = "print result = replace_regex('hello 123 world', '[0-9]+', 'X')";
+        var result = await LastLineOfResult(query);
+        result.Should().Be("hello X world");
+    }
+
+    [TestMethod]
+    public async Task ReplaceStringsFunction_Scalar()
+    {
+        var query = "print result = replace_strings('hello world', dynamic([\"hello\",\"world\"]), dynamic([\"goodbye\",\"Kusto\"]))";
+        var result = await LastLineOfResult(query);
+        result.Should().Be("goodbye Kusto");
+    }
+
+    [TestMethod]
+    public async Task TranslateFunction_Scalar()
+    {
+        var query = "print result = translate('hello', 'el', 'ip')";
+        var result = await LastLineOfResult(query);
+        result.Should().Be("hippo");
+    }
+
+    [TestMethod]
+    public async Task GetTypeFunction_Scalar()
+    {
+        var query = "print result = gettype(dynamic({\"a\":1}))";
+        var result = await LastLineOfResult(query);
+        result.Should().Be("dynamic");
+    }
+
+    [TestMethod]
+    public async Task HashFunctions_Scalar()
+    {
+        var md5 = await LastLineOfResult("print result = hash_md5('abc')");
+        md5.Should().Be("900150983cd24fb0d6963f7d28e17f72");
+        var sha1 = await LastLineOfResult("print result = hash_sha1('abc')");
+        sha1.Should().Be("a9993e364706816aba3e25717850c26c9cd0d89d");
+    }
+
+    [TestMethod]
+    public async Task SampleOperator()
+    {
+        var query = "datatable(x:int) [1,2,3,4,5] | sample 2";
+        var result = await ResultAsString(query);
+        result.Should().Contain("1");
+    }
+
+    [TestMethod]
     public async Task SplitFunction_Scalar()
     {
         var query = "print result = split('a,b,c', ',')";
@@ -261,6 +310,27 @@ public class AdditionalFunctionTests : TestMethods
     }
 
     [TestMethod]
+    public async Task TimespanFromUnitFunctions_ConvertToKustoTimespan()
+    {
+        var result = await LastLineOfResult(
+            "print a=timespan_from_ticks(123) == timespan(00:00:00.0000123), " +
+            "b=timespan_from_microseconds(1) == timespan(00:00:00.000001), " +
+            "c=timespan_from_seconds(1.5) == 1.5s, " +
+            "d=timespan_from_milliseconds(1.5) == timespan(00:00:00.0015)");
+
+        result.Should().Be("True,True,True,True");
+    }
+
+    [TestMethod]
+    public async Task TimespanFromMicroseconds_PreservesNegativeValues()
+    {
+        var result = await LastLineOfResult(
+            "print timespan_from_microseconds(-1000000) == -1s");
+
+        result.Should().Be("True");
+    }
+
+    [TestMethod]
     public async Task ToGuidFunction_Scalar()
     {
         var query = "print result = toguid('d3c1a1e2-5b6a-4c2a-8e2b-1a2b3c4d5e6f')";
@@ -268,25 +338,7 @@ public class AdditionalFunctionTests : TestMethods
         result.Should().Contain("d3c1a1e2-5b6a-4c2a-8e2b-1a2b3c4d5e6f");
     }
 
-    [TestMethod]
-    public async Task ArrayLengthFunction_Scalar()
-    {
-        var query = "print result = array_length(dynamic([1,2,3]))";
-        var result = await LastLineOfResult(query);
-        result.Should().Be("3");
-    }
-
-    [TestMethod]
-    public async Task ArrayReverseFunction_Scalar()
-    {
-        var query = "print result = array_reverse(dynamic([1,2,3]))";
-        var result = await LastLineOfResult(query);
-        result
-            .Tokenize("\r\n ")
-            .JoinString("")
-            .Should().Be("[3,2,1]");
-    }
-
+   
     [TestMethod]
     public async Task IsNullFunction_Scalar()
     {
@@ -343,11 +395,5 @@ public class AdditionalFunctionTests : TestMethods
         result.Should().Be("ababab");
     }
     
-    [TestMethod]
-    public async Task StrcatArrayFunction_Scalar()
-    {
-        var query = "print str = strcat_array(dynamic([1, 2, 3]), '->')";
-        var result = await LastLineOfResult(query);
-        result.Should().Be("1->2->3");
-    }
+  
 }

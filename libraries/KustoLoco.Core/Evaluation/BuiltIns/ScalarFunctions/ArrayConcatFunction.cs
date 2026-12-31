@@ -1,26 +1,63 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Kusto.Language;
+using Kusto.Language.Symbols;
+using KustoLoco.Core.DataSource;
+using KustoLoco.Core.DataSource.Columns;
 
 namespace KustoLoco.Core.Evaluation.BuiltIns.Impl;
 
-[KustoImplementation(Keyword = "Functions.ArrayConcat")]
-internal partial class ArrayConcatFunction
+internal sealed class ArrayConcatFunction : IScalarFunctionImpl
 {
-    public JsonNode? Impl(JsonNode node)
+    public ScalarResult InvokeScalar(ScalarResult[] arguments)
     {
-        if (node is not JsonArray array)
-            return null;
-        var result = new JsonArray();
-        foreach (var item in array)
+        var result = Concat(arguments.Select(argument => argument.Value));
+        return new ScalarResult(ScalarTypes.Dynamic, result);
+    }
+
+    public ColumnarResult InvokeColumnar(ColumnarResult[] arguments)
+    {
+        var rowCount = arguments[0].Column.RowCount;
+        var data = NullableSetBuilderOfJsonNode.CreateFixed(rowCount);
+
+        for (var row = 0; row < rowCount; row++)
         {
-            if (item is JsonArray subArray)
+            data[row] = Concat(arguments.Select(argument => argument.Column.GetRawDataValue(row)));
+        }
+
+        return new ColumnarResult(GenericColumnFactoryOfJsonNode.CreateFromDataSet(data.ToNullableSet()));
+    }
+
+    internal static void Register(Dictionary<FunctionSymbol, ScalarFunctionInfo> functions)
+    {
+        var overload = new ScalarOverloadInfo(
+            new ArrayConcatFunction(),
+            true,
+            ScalarTypes.Dynamic,
+            ScalarTypes.Dynamic);
+        functions.Add(Functions.ArrayConcat, new ScalarFunctionInfo(overload));
+    }
+
+    private static JsonArray? Concat(IEnumerable<object?> values)
+    {
+        var result = new JsonArray();
+        foreach (var value in values)
+        {
+            if (value is not JsonArray array)
+                return null;
+
+            foreach (var item in array)
             {
-                var cloned = JsonArrayHelper.ClonedItems(subArray);
-                foreach(var i in cloned)
-                    result.Add(i);
-            }
-            else
-            {
-                //do nothing ?
+                if (item is JsonArray nestedArray)
+                {
+                    foreach (var nestedItem in JsonArrayHelper.ClonedItems(nestedArray))
+                        result.Add(nestedItem);
+                }
+                else
+                {
+                    result.Add(item?.DeepClone());
+                }
             }
         }
 

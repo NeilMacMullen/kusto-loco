@@ -1,4 +1,5 @@
 {
+  "Description": "",
   "IsDirty": false,
   "Queries": [
     {
@@ -100,6 +101,12 @@
     {
       "Name": "map-labels",
       "Text": "datatable(latitude:real, longitude:real, label:string)\r\n[\r\n    51.5074, -0.1278, \u0022London\\nhere\u0022,\r\n    48.8566, 2.3522, \u0022Paris\u0022,\r\n    40.4168, -3.7038, \u0022Madrid\u0022\r\n]\r\n| render scatterchart with (kind=map)",
+      "PreQueryText": "",
+      "IsHidden": false
+    },
+    {
+      "Name": "column-side-by-side",
+      "Text": "\r\nlet r = range x from -4 to 4 step 0.5;\r\nlet sins = r \r\n| extend s = sin(x),series=\u0022sine\u0022;\r\nlet coss = r \r\n| extend s = sin(x)*sin(x),series=\u0022sine^2\u0022;\r\nsins \r\n| union coss\r\n| extend s =s*s\r\n| render columnchart with (kind=unstacked)\r\n",
       "PreQueryText": "",
       "IsHidden": false
     }

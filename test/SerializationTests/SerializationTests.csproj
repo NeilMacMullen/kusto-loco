@@ -29,4 +29,8 @@
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="TestData/BinaryColumns.parquet" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

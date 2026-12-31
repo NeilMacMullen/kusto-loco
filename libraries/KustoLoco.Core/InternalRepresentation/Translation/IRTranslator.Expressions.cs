@@ -123,26 +123,8 @@ internal partial class IRTranslator : DefaultSyntaxVisitor<IRNode>
     {
         if (_rowScope != TableSymbol.Empty)
         {
-            var index = _rowScope.Members.IndexOf(node.ReferencedSymbol);
+            var index = FindRowScopeColumn(node.ReferencedSymbol, node.ResultType);
             if (index >= 0) return new IRRowScopeNameReferenceNode(node.ReferencedSymbol, node.ResultType, index);
-
-
-            //try column lookup ...
-            var m = _rowScope.Members.FirstIndex(t =>
-                t is ColumnSymbol cs && cs.Name == node.ReferencedSymbol.Name && cs.Type == node.ResultType);
-            if (m >= 0) return new IRRowScopeNameReferenceNode(node.ReferencedSymbol, node.ResultType, m);
-
-            //if the node referenced symbol has type unknown because it may have come
-            //from an expression that failed to be evaluated (possibly bug in parser) then 
-            //try a more relaxed fit..
-
-            if (node.ResultType == ScalarTypes.Unknown)
-            {
-                var matchingNames = _rowScope.Members.FirstIndex(t => t.Name == node.ReferencedSymbol.Name);
-
-                if (matchingNames >= 0)
-                    return new IRRowScopeNameReferenceNode(node.ReferencedSymbol, node.ResultType, matchingNames);
-            }
         }
 
         // If we know more about this symbol, use this info.
@@ -154,6 +136,23 @@ internal partial class IRTranslator : DefaultSyntaxVisitor<IRNode>
             _inScopeSymbolInfos.TryGetValue(node.Name.SimpleName, out var resultKind)
                 ? new IRNameReferenceNode(node.ReferencedSymbol, node.ResultType, resultKind)
                 : new IRNameReferenceNode(node.ReferencedSymbol, node.ResultType);
+    }
+
+    private int FindRowScopeColumn(Symbol symbol, TypeSymbol type)
+    {
+        // Prefer the original symbol, but translation can recreate equivalent column symbols.
+        var index = _rowScope.Members.IndexOf(symbol);
+        if (index >= 0) return index;
+
+        index = _rowScope.Members.FirstIndex(t =>
+            t is ColumnSymbol column && column.Name == symbol.Name && column.Type == type);
+        if (index >= 0) return index;
+
+        // The parser can report an unknown type (for example, for a datetime range).
+        // Only in that case, fall back to the first matching name; otherwise report no match.
+        return type == ScalarTypes.Unknown
+            ? _rowScope.Members.FirstIndex(t => t.Name == symbol.Name)
+            : -1;
     }
 
     public override IRNode VisitLiteralExpression(LiteralExpression node)
@@ -371,9 +370,13 @@ internal partial class IRTranslator : DefaultSyntaxVisitor<IRNode>
             if (BuiltInAggregates.TryGetOverload(functionSymbol, expectedReturnType, irArguments, parameters,
                     out var aggregateOverload))
             {
-                irArguments = irArguments.Take(aggregateOverload!.NumParametersToMatch).ToArray();
-                parameters = parameters.Take(aggregateOverload.NumParametersToMatch).ToList();
-                ApplyTypeCoercions(irArguments, aggregateOverload);
+                if (!aggregateOverload!.PreserveRemainingArguments)
+                {
+                    irArguments = irArguments.Take(aggregateOverload.NumParametersToMatch).ToArray();
+                    parameters = parameters.Take(aggregateOverload.NumParametersToMatch).ToList();
+                }
+                ApplyTypeCoercions(irArguments, aggregateOverload,
+                    aggregateOverload.PreserveRemainingArguments ? aggregateOverload.NumParametersToMatch : int.MaxValue);
                 return new IRAggregateCallNode(signature, aggregateOverload, parameters, IRListNode.From(irArguments),
                     expectedReturnType);
             }
@@ -390,11 +393,12 @@ internal partial class IRTranslator : DefaultSyntaxVisitor<IRNode>
             $"Function {functionSymbol.Name}{SchemaDisplay.GetText(functionSymbol)} is not implemented for arguments {string.Join(", ", arguments.Select(arg => SchemaDisplay.GetText(arg.ResultType)))}");
     }
 
-    private static void ApplyTypeCoercions(IRExpressionNode[] irArguments, OverloadInfoBase overloadInfo)
+    private static void ApplyTypeCoercions(IRExpressionNode[] irArguments, OverloadInfoBase overloadInfo,
+        int maxArguments = int.MaxValue)
 
     {
         var loop = overloadInfo.RepeatParams;
-        for (var i = 0; i < irArguments.Length; i++)
+        for (var i = 0; i < Math.Min(irArguments.Length, maxArguments); i++)
         {
             var p = loop ? 0 : i;
             if (overloadInfo.ParameterTypes[p].Simplify() != irArguments[i].ResultType.Simplify())

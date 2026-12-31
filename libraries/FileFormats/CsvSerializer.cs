@@ -1,25 +1,22 @@
 ﻿using System.Globalization;
 using System.Text;
 using CsvHelper;
-using CsvHelper.Configuration;
 using KustoLoco.Core;
 using KustoLoco.Core.Console;
 using KustoLoco.Core.Settings;
 using KustoLoco.Core.Util;
 
-#pragma warning disable CS8604 // Possible null reference argument.
-
 namespace KustoLoco.FileFormats;
 
 public class CsvSerializer : ITableSerializer
 {
-    private readonly CsvConfiguration _config;
+    private readonly char _defaultSeparator;
     private readonly IKustoConsole _console;
     private readonly KustoSettingsProvider _settings;
 
-    public CsvSerializer(CsvConfiguration config, KustoSettingsProvider settings, IKustoConsole console)
+    private CsvSerializer(char defaultSeparator, KustoSettingsProvider settings, IKustoConsole console)
     {
-        _config = config;
+        _defaultSeparator = defaultSeparator;
         _settings = settings;
         _console = console;
         settings.Register(CsvSerializerSettings.SkipTypeInference,
@@ -42,23 +39,23 @@ public class CsvSerializer : ITableSerializer
         var builders = Array.Empty<GenericColumnBuilderOfstring>();
         var inferColumnNames = _settings.GetBool(CsvSerializerSettings.InferColumnNames);
         using var reader = new StreamReader(stream);
-        var config = _config with { HasHeaderRecord = !inferColumnNames };
         var separator = _settings.Get(CsvSerializerSettings.Separator);
-        if (separator.Length >= 1)
-            config = config with { Delimiter = separator };
-        else config = config with { DetectDelimiter = true };
+        var options = new CsvReaderOptions
+        {
+            HasHeader = !inferColumnNames,
+            Separator = separator.Length > 0 ? separator[0] : null,
+            MalformedData = CsvMalformedDataHandling.Throw,
+            MissingField = CsvMissingFieldHandling.Throw
+        };
 
 
         var isTrimRequired = _settings.GetBool(CsvSerializerSettings.TrimCells);
 
-        var csv = new CsvReader(reader, config);
+        using var csv = CsvReader.Create(reader, options);
 
         if (!inferColumnNames)
         {
-            csv.Read();
-            csv.ReadHeader();
-            keys = csv.Context.Reader?.HeaderRecord.Select(TrimIfRequired)
-                .ToArray();
+            keys = csv.Headers.Select(TrimIfRequired).ToArray();
             builders = keys
                 .Select(_ => new GenericColumnBuilderOfstring())
                 .ToArray();
@@ -70,14 +67,14 @@ public class CsvSerializer : ITableSerializer
             //handle the case where we don't have a header row
             if (!builders.Any())
             {
-                keys = Enumerable.Range(0, csv.ColumnCount).Select(c => $"Column{c}").ToArray();
+                keys = Enumerable.Range(0, csv.FieldCount).Select(c => $"Column{c}").ToArray();
                 builders = keys
                     .Select(_ => new GenericColumnBuilderOfstring())
                     .ToArray();
             }
 
 
-            for (var i = 0; i < builders.Length; i++) builders[i].Add(TrimIfRequired(csv.GetField<string>(i)));
+            for (var i = 0; i < builders.Length; i++) builders[i].Add(TrimIfRequired(csv.GetString(i)));
 
             rowCount++;
             if (rowCount % 100_000 == 0)
@@ -128,12 +125,14 @@ public class CsvSerializer : ITableSerializer
         }
 
         using var writer = new StreamWriter(stream);
-        using var csv = new CsvWriter(writer, _config);
+        var separator = _settings.Get(CsvSerializerSettings.Separator);
+        var options = new CsvWriterOptions { Separator = separator.Length > 0 ? separator[0] : _defaultSeparator };
+        using var csv = CsvWriter.Create(writer, options);
         if (!_settings.GetBool(CsvSerializerSettings.SkipHeaderOnSave))
         {
             foreach (var heading in result.ColumnNames())
                 csv.WriteField(heading);
-            csv.NextRecord();
+            csv.EndRecord();
         }
 
         var rowCount = 0;
@@ -150,7 +149,7 @@ public class CsvSerializer : ITableSerializer
                 csv.WriteField(toPrint);
             }
 
-            csv.NextRecord();
+            csv.EndRecord();
         }
 
         _console.CompleteProgress($"wrote {rowCount} records");
@@ -160,16 +159,12 @@ public class CsvSerializer : ITableSerializer
 
     public static CsvSerializer Default(KustoSettingsProvider settings, IKustoConsole console)
     {
-        return new CsvSerializer(new CsvConfiguration(CultureInfo.InvariantCulture), settings, console);
+        return new CsvSerializer(',', settings, console);
     }
 
     public static CsvSerializer Tsv(KustoSettingsProvider settings, IKustoConsole console)
     {
-        return new CsvSerializer(new CsvConfiguration(CultureInfo.InvariantCulture)
-            {
-                Delimiter = "\t"
-            }
-            , settings, console);
+        return new CsvSerializer('\t', settings, console);
     }
 
 
@@ -202,7 +197,7 @@ public class CsvSerializer : ITableSerializer
             "Infer column names", "false", nameof(Boolean));
 
         public static readonly KustoSettingDefinition Separator = new(Setting("Separator"),
-            "Character that separates columns.  If left empty autodetect is used", string.Empty, nameof(String));
+            "First character separates columns. If left empty, loading autodetects the separator", string.Empty, nameof(String));
 
         private static string Setting(string setting)
         {

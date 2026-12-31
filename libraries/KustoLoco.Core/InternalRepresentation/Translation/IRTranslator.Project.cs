@@ -144,7 +144,7 @@ internal partial class IRTranslator
             }
             else
             {
-                var referencedColumnIndex = _rowScope.Members.IndexOf(column);
+                var referencedColumnIndex = FindRowScopeColumn(column, column.Type);
                 irExpression = new IRRowScopeNameReferenceNode(column, column.Type, referencedColumnIndex);
             }
 

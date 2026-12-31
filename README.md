@@ -25,6 +25,11 @@ products
 
 Kusto-Loco makes it easy to load data from CSV, JSON or Parquet files or from sets of POCOs held in memory. Query results can be serialised back to files or objects or rendered to HTML charts using the [Vega-Lite](https://vega.github.io/vega-lite/examples/) charting library.
 
+Parquet binary columns are loaded as dynamic JSON arrays of byte numbers, preserving nulls and empty arrays.
+Unsupported columns (including repeated fields), or columns whose values cannot be read or converted, are omitted
+with a warning while other columns continue loading. A failure in a later row group omits the entire affected column.
+Invalid file headers or schemas and stream I/O failures can still prevent loading the file.
+
 Loading data, running a query and rendering the results to a chart can be done in a few lines of code after referencing the appropriate [Nuget Packages](https://github.com/NeilMacMullen/kusto-loco/wiki/Applications-and-Nuget-Packages).
 
 ```csharp
@@ -37,6 +42,10 @@ webview.NavigateToString(KustoResultRenderer.RenderToHtml(result)); //render cha
 ```
 
 If you just want to get started playing around with KQL on your own file-based data you can use the supplied [LokqlDX](https://github.com/NeilMacMullen/kusto-loco/wiki/LokqlDX) cross-platform application. 
+On Windows, recently opened or saved workspaces appear in LokqlDX's taskbar jump list. Windows' recent-items setting must be enabled. If upgrading an existing installation, unpin and repin LokqlDX to update an older taskbar shortcut.
+
+Its query editor offers context-aware KQL completions using the current table schemas, while retaining completion for dot commands, file paths and `$` settings. Following a dot command such as `.appinsights`, registered command schemas provide typed table and column suggestions even before the command runs, including type-appropriate operators after a column; loaded tables retain their actual schemas. Accepting an operator such as `project` automatically offers the next relevant suggestions. Kusto's suggestions may include functions or operators that the local engine does not yet implement.
+
 <img width="1604" height="974" alt="image" src="https://github.com/user-attachments/assets/af0e7112-8355-4d6a-a333-aa35cc0ff86e" />
 
 
@@ -61,6 +70,22 @@ Kusto-Loco even comes with a Powershell module that allows you use KQL queries i
 The project is still in active development and APIs may change.  However, the core engine is stable and and is actively used in a production environment.  Some KQL operators and functions are not yet implemented. 
 
 The multi-targeted libraries support .NET 9, .NET 10 and .NET 11. Building the solution requires the .NET 11 SDK; the applications and samples currently target .NET 10, and the tests run on .NET 10 and .NET 11.
+
+Run `dotnet run --project samples/MissingFunctions` to list missing scalar functions, aggregates, and query operators. The query-operator report identifies syntax without a translator implementation; operators with a translator can still have unsupported forms or options.
+
+The `percentiles` and weighted percentile aggregates use exact nearest-rank selection. Their results can differ from the approximate `percentile` aggregate.
+
+Time-series support includes a limited `make-series` operator, series arithmetic, comparisons, element-wise
+mathematical functions, fill functions, `series_dot_product`, `series_magnitude`, `series_sum`,
+`series_pearson_correlation` and `series_stats_dynamic`. `make-series` currently requires explicit range bounds and
+materializes its input, so large datasets or ranges can consume substantial memory. More advanced `series_*`
+functions, including decomposition, forecasting, filters, fitting and period detection, are not yet implemented.
+Non-finite series values serialize as strings; JSON round trips and some generic array operations can therefore lose
+their numeric identity.
+
+Variance, standard deviation, and covariance aggregates treat datetime and timespan inputs as 100-nanosecond ticks. Kusto compatibility for these temporal inputs has not been verified.
+
+The `hll`, `hll_if`, `hll_merge`, `tdigest`, `tdigest_merge`, `merge_tdigest`, and `passthrough` aggregates are not yet implemented.
 
 ## Credits and Contributors
 
