@@ -42,7 +42,7 @@
 
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.AvaloniaEdit" />
-    <PackageReference Include="TreeDataGrid" />
+    <PackageReference Include="TreeDataGrid.A" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Labs.Controls" />
     <PackageReference Include="Avalonia.Labs.Panels" />
