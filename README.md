@@ -25,6 +25,11 @@ products
 
 Kusto-Loco makes it easy to load data from CSV, JSON or Parquet files or from sets of POCOs held in memory. Query results can be serialised back to files or objects or rendered to HTML charts using the [Vega-Lite](https://vega.github.io/vega-lite/examples/) charting library.
 
+Parquet binary columns are loaded as dynamic JSON arrays of byte numbers, preserving nulls and empty arrays.
+Unsupported columns (including repeated fields), or columns whose values cannot be read or converted, are omitted
+with a warning while other columns continue loading. A failure in a later row group omits the entire affected column.
+Invalid file headers or schemas and stream I/O failures can still prevent loading the file.
+
 Loading data, running a query and rendering the results to a chart can be done in a few lines of code after referencing the appropriate [Nuget Packages](https://github.com/NeilMacMullen/kusto-loco/wiki/Applications-and-Nuget-Packages).
 
 ```csharp
