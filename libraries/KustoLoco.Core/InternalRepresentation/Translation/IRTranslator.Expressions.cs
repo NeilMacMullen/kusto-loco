@@ -70,39 +70,142 @@ internal partial class IRTranslator : DefaultSyntaxVisitor<IRNode>
     public IRNode VisitExpressionWithArray(Expression node, Expression left, ExpressionList right)
     {
         var signature = node.ReferencedSignature;
-        var parameterExpression = left.Accept(this) as IRExpressionNode;
-        var ja = new JsonArray();
-        var expresions = right.Expressions
+        var operatorName = SchemaDisplay.GetText(signature.Symbol);
+        var parameterExpression = (IRExpressionNode)left.Accept(this);
+        var elements = right.Expressions
             .OfType<SeparatedElement>()
             .Select(e => e.Element)
-            .OfType<LiteralExpression>()
+            .OfType<Expression>()
             .ToArray();
 
-        if (parameterExpression!.ResultType.IsStringOrArray())
+        var literalValues = new (TypeSymbol Type, object? Value)[elements.Length];
+        for (var i = 0; i < elements.Length; i++)
         {
-            var items = expresions
-                .Select(expr => expr.LiteralValue as string)
-                .ToArray();
+            if (!TryExtractLiteralValue(elements[i], out var value))
+                throw new NotImplementedException(
+                    $"Operator '{operatorName}' only supports literal values in the right-hand list, but found '{elements[i].ToString().Trim()}'.");
+            literalValues[i] = (elements[i].ResultType.Simplify(), value);
+        }
+
+        JsonArray ja;
+        var leftType = parameterExpression.ResultType.Simplify();
+        if (leftType.IsStringOrArray())
+        {
+            var items = new string?[literalValues.Length];
+            for (var i = 0; i < literalValues.Length; i++)
+            {
+                var (itemType, itemValue) = literalValues[i];
+                if (itemType != ScalarTypes.String)
+                    throw new InvalidOperationException(
+                        $"Operator '{operatorName}' cannot compare left operand of type '{SchemaDisplay.GetText(parameterExpression.ResultType)}' with right operand element of type '{SchemaDisplay.GetText(itemType)}'.");
+                items[i] = (string?)itemValue;
+            }
+
             ja = JsonArrayHelper.From(items);
         }
-        else if (parameterExpression.ResultType.IsNumeric())
+        else if (leftType.IsNumeric())
         {
-            var items = expresions
-                .Select(expr => expr.LiteralValue as long?)
-                .ToArray();
-            ja = JsonArrayHelper.From(items);
+            var targetType = leftType == ScalarTypes.Int ? ScalarTypes.Long : leftType;
+            foreach (var (itemType, _) in literalValues)
+            {
+                if (!itemType.IsNumeric())
+                    throw new InvalidOperationException(
+                        $"Operator '{operatorName}' cannot compare left operand of type '{SchemaDisplay.GetText(parameterExpression.ResultType)}' with right operand element of type '{SchemaDisplay.GetText(itemType)}'.");
+
+                if (itemType == ScalarTypes.Real)
+                    targetType = ScalarTypes.Real;
+                else if (itemType == ScalarTypes.Decimal && targetType != ScalarTypes.Real)
+                    targetType = ScalarTypes.Decimal;
+            }
+
+            if (targetType == ScalarTypes.Real)
+            {
+                var items = literalValues
+                    .Select(v => v.Value is null ? (double?)null : Convert.ToDouble(v.Value, CultureInfo.InvariantCulture))
+                    .ToArray();
+                ja = JsonArrayHelper.From(items);
+            }
+            else if (targetType == ScalarTypes.Decimal)
+            {
+                var items = literalValues
+                    .Select(v => v.Value is null ? (decimal?)null : Convert.ToDecimal(v.Value, CultureInfo.InvariantCulture))
+                    .ToArray();
+                ja = JsonArrayHelper.From(items);
+            }
+            else
+            {
+                var items = literalValues
+                    .Select(v => v.Value is null ? (long?)null : Convert.ToInt64(v.Value, CultureInfo.InvariantCulture))
+                    .ToArray();
+                ja = JsonArrayHelper.From(items);
+            }
+
+            if (leftType != targetType)
+                parameterExpression = new IRCastExpressionNode(parameterExpression, targetType);
         }
         else
         {
-            throw new NotImplementedException("In expressions are only supported for arrays of string/long literals");
+            throw new NotImplementedException(
+                $"Operator '{operatorName}' is only supported for string and numeric left operands, not '{SchemaDisplay.GetText(parameterExpression.ResultType)}'.");
         }
 
         var str1 = new IRPreEvaluatedScalarExpressionNode(ja, DynamicArraySymbol.From("dynamic"));
         var irArguments = new[] { parameterExpression, str1 };
         var overloadInfo = BuiltInOperators.GetOverload((OperatorSymbol)signature.Symbol,
             node.ResultType, irArguments);
+        ApplyTypeCoercions(irArguments, overloadInfo);
         return new IRBuiltInScalarFunctionCallNode(signature,
             overloadInfo, new List<Parameter>(), IRListNode.From(irArguments), ScalarTypes.Bool);
+    }
+
+    private static bool TryExtractLiteralValue(Expression element, out object? value)
+    {
+        if (element is LiteralExpression literal)
+        {
+            value = ExtractLiteralValue(literal);
+            return true;
+        }
+
+        if (element is PrefixUnaryExpression prefix &&
+            prefix.Expression is LiteralExpression operandLiteral &&
+            (prefix.Kind == SyntaxKind.UnaryMinusExpression || prefix.Kind == SyntaxKind.UnaryPlusExpression))
+        {
+            var raw = ExtractLiteralValue(operandLiteral);
+            if (prefix.Kind == SyntaxKind.UnaryPlusExpression)
+            {
+                value = raw;
+                return true;
+            }
+
+            value = raw switch
+            {
+                null => null,
+                int i => i == int.MinValue ? -(long)i : -i,
+                long l => checked(-l),
+                double d => -d,
+                decimal m => -m,
+                _ => null
+            };
+            return raw is null or int or long or double or decimal;
+        }
+
+        value = null;
+        return false;
+    }
+
+    private static object? ExtractLiteralValue(LiteralExpression literal)
+    {
+        if (literal.ResultType == ScalarTypes.Real)
+            return double.TryParse(literal.LiteralValueInfo.ValueText, CultureInfo.InvariantCulture, out var f)
+                ? f
+                : null;
+
+        if (literal.ResultType == ScalarTypes.Decimal)
+            return decimal.TryParse(literal.LiteralValueInfo.ValueText, CultureInfo.InvariantCulture, out var d)
+                ? d
+                : null;
+
+        return literal.LiteralValue;
     }
 
     public override IRNode VisitInExpression(InExpression node) =>
